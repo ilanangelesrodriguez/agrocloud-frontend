@@ -21,28 +21,29 @@ export function DateRangeInput({
 }) {
   return (
     <DateRangePicker
-      startName="from"
-      endName="to"
-      isDisabled={disabled}
-      isInvalid={error ? true : undefined}
-      onChange={(range) => {
-        onChange?.();
-        onRangeChange?.({ from: range?.start.toString(), to: range?.end.toString() });
-      }}
+      className="min-w-0 w-full"
       defaultValue={
         initialFrom && initialTo
           ? { start: parseDate(initialFrom), end: parseDate(initialTo) }
           : undefined
       }
+      endName="to"
+      isDisabled={disabled}
+      isInvalid={error ? true : undefined}
+      startName="from"
+      onChange={(range) => {
+        onChange?.();
+        onRangeChange?.({ from: range?.start.toString(), to: range?.end.toString() });
+      }}
     >
       <Label>Periodo del reporte (UTC)</Label>
-      <DateField.Group variant="secondary" className="w-full">
+      <DateField.Group className="min-w-0 w-full overflow-x-auto" variant="secondary">
         <DateField.InputContainer>
-          <DateField.Input slot="start" aria-label="Desde">
+          <DateField.Input aria-label="Desde" slot="start">
             {(segment) => <DateField.Segment segment={segment} />}
           </DateField.Input>
           <DateRangePicker.RangeSeparator />
-          <DateField.Input slot="end" aria-label="Hasta">
+          <DateField.Input aria-label="Hasta" slot="end">
             {(segment) => <DateField.Segment segment={segment} />}
           </DateField.Input>
         </DateField.InputContainer>

@@ -1,17 +1,20 @@
 "use client";
+import type { Lot } from "../schema";
+
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { FiCheck, FiChevronDown } from "react-icons/fi";
 import { InlineNotice, StatusBadge } from "@agrocloud/ui";
+
 import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
 import { canManageCompany } from "@/features/company/navigation";
-import type { Lot } from "../schema";
 const phases = [
   { name: "Ingreso", keys: ["reception"] },
   { name: "Inspección", keys: ["sampling", "inspection", "evidence"] },
   { name: "Análisis y revisión", keys: ["analysis", "review"] },
   { name: "Resultado", keys: ["validation", "decision"] },
 ];
+
 export function LotWorkflow({
   lot,
   onOpenIncidents,
@@ -23,12 +26,13 @@ export function LotWorkflow({
   const reducedMotion = useReducedMotion();
   const { data: actor } = useCurrentUser();
   const flow = lot.workflow;
+
   if (!flow)
     return (
       <InlineNotice
+        description="Actualiza el expediente cuando el servicio agrícola esté disponible."
         status="warning"
         title="Resumen operativo no disponible"
-        description="Actualiza el expediente cuando el servicio agrícola esté disponible."
       />
     );
   const action = flow.nextAction;
@@ -37,16 +41,17 @@ export function LotWorkflow({
   const current = flow.stages.find((stage) => stage.key === flow.currentStage);
   const canContinue =
     !!action && action.canExecute !== false && canManageCompany(actor, action.permission);
+
   return (
     <motion.section
-      className="space-y-4"
-      aria-label="Continuidad operativa del lote"
-      initial={reducedMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
+      aria-label="Continuidad operativa del lote"
+      className="min-w-0 space-y-4"
+      initial={reducedMotion ? false : { opacity: 0 }}
       transition={{ duration: reducedMotion ? 0 : 0.15 }}
     >
       {action ? (
-        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-accent/25 bg-accent/5 p-5 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-accent/25 bg-accent/5 p-5 lg:flex-row lg:items-center">
           <div className="min-w-0">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
               Siguiente actividad
@@ -55,7 +60,7 @@ export function LotWorkflow({
             {!canContinue ? (
               <p className="mt-2 text-sm text-muted">
                 {flow.currentStage === "reception"
-                  ? "La recepción debe ser confirmada por el personal autorizado."
+                  ? "El lote está registrado, pero aún no se ha confirmado su ingreso físico. Una cuenta de recepción autorizada debe completar esta actividad."
                   : flow.blockingReasons.length
                     ? "Revisa los requisitos indicados antes de continuar."
                     : "Esta actividad corresponde al equipo autorizado para realizarla."}
@@ -64,6 +69,7 @@ export function LotWorkflow({
           </div>
           {canContinue ? (
             <Link
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-accent-foreground"
               href={
                 flow.currentStage === "blocked" && action.permission === "incidencias.ver"
                   ? `/lots/${lot.id_lote}#incidents`
@@ -83,14 +89,14 @@ export function LotWorkflow({
                   onOpenIncidents();
                 }
               }}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-accent-foreground"
             >
-              Continuar →
+              {action.label} →
             </Link>
           ) : null}
         </div>
       ) : (
         <InlineNotice
+          description="Consulta el dictamen y la trazabilidad para revisar el resultado."
           status={flow.currentStage === "completed" ? "success" : "warning"}
           title={
             flow.currentStage === "completed"
@@ -101,7 +107,6 @@ export function LotWorkflow({
                   ? "Lote anulado"
                   : "Sin siguiente actividad disponible"
           }
-          description="Consulta el dictamen y la trazabilidad para revisar el resultado."
         />
       )}
       {flow.blockingReasons.length ? (
@@ -122,21 +127,31 @@ export function LotWorkflow({
           </p>
         </div>
         {current ? <p className="text-sm text-muted">Etapa actual: {current.label}</p> : null}
-        <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <progress
+          aria-label="Etapas obligatorias completadas"
+          className="h-2 w-full accent-accent"
+          max={required.length || 1}
+          value={done}
+        />
+        <p className="text-xs text-muted">
+          Abre una fase para consultar sus actividades y su estado.
+        </p>
+        <ol className="grid min-w-0 items-start gap-3 sm:grid-cols-2">
           {phases.map((phase, index) => {
             const stages = flow.stages.filter((stage) => phase.keys.includes(stage.key));
             const mandatory = stages.filter((stage) => stage.key !== "analysis");
             const complete = mandatory.length > 0 && mandatory.every((stage) => stage.done);
             const active = phase.keys.includes(flow.currentStage);
+
             return (
-              <li key={phase.name}>
+              <li key={phase.name} className="min-w-0">
                 <details
                   className={
-                    "h-full rounded-xl border p-3 " +
+                    "min-w-0 rounded-xl border p-3 " +
                     (active ? "border-accent bg-accent/5" : "border-border")
                   }
                 >
-                  <summary className="flex cursor-pointer list-none items-center gap-2">
+                  <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-accent">
                     <span
                       aria-hidden="true"
                       className={
@@ -156,7 +171,9 @@ export function LotWorkflow({
                         <span className="block text-xs text-accent">En curso</span>
                       ) : complete ? (
                         <span className="block text-xs text-muted">Completada</span>
-                      ) : null}
+                      ) : (
+                        <span className="block text-xs text-muted">Por completar</span>
+                      )}
                     </span>
                     <FiChevronDown aria-hidden="true" className="shrink-0 text-muted" />
                   </summary>
@@ -184,8 +201,8 @@ export function LotWorkflow({
           })}
         </ol>
         <p className="text-xs leading-relaxed text-muted">
-          La IA es opcional y no se incluye en el total de etapas obligatorias. La continuidad y los
-          requisitos se toman del flujo del servicio agrícola.
+          El recorrido se organiza en 4 fases. El contador indica las actividades obligatorias
+          completadas dentro de ellas. El análisis con IA es opcional.
         </p>
         {flow.evidenceProgress ? (
           <p className="border-t border-border pt-3 text-xs text-muted">

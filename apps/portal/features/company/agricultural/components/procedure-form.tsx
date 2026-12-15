@@ -1,8 +1,9 @@
 "use client";
-import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
 
 import type { FormEvent } from "react";
-import { useState } from "react";
+import type { Procedure, CatalogItem } from "../schema";
+
+import { useId, useState } from "react";
 import {
   Button,
   Checkbox,
@@ -16,18 +17,23 @@ import {
 } from "@heroui/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ErrorState, FormNotice, InlineNotice, LoadingState } from "@agrocloud/ui";
+
 import { createProcedure } from "../api";
 import { useMasterCatalog } from "../hooks";
 import { procedureInput } from "../schema";
-import type { Procedure, CatalogItem } from "../schema";
 import { versionLabel } from "../procedure-display";
-import { fieldErrorsFrom } from "@/lib/form-fields";
+
 import { CatalogSelect } from "./catalog-select";
+
+import { fieldErrorsFrom } from "@/lib/form-fields";
+import { DrawerFormActions } from "@/components/creation-drawer";
+import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
 
 function findMaster(items: CatalogItem[] | undefined, key: string) {
   const matches = key.startsWith("legacy:")
     ? (items ?? []).filter((item) => item.nombre === key.slice(7))
     : (items ?? []).filter((item) => String(item.id) === key);
+
   return matches.length === 1 ? matches[0] : undefined;
 }
 
@@ -41,6 +47,7 @@ export function ProcedureForm({
   onBusyChange: (busy: boolean) => void;
 }) {
   const cache = useQueryClient();
+  const formId = useId();
   const products = useMasterCatalog("producto", true);
   const methods = useMasterCatalog("metodo", true);
   const [product, setProduct] = useState(
@@ -69,6 +76,7 @@ export function ProcedureForm({
       onSaved();
     },
   });
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (create.isPending) return;
@@ -89,6 +97,7 @@ export function ProcedureForm({
       tamano_recomendado: recommended ? Number(recommended) : null,
       requiere_poblacion: population,
     });
+
     if (
       source &&
       parsed.success &&
@@ -96,6 +105,7 @@ export function ProcedureForm({
       versionLabel(parsed.data.version) === versionLabel(source.version)
     ) {
       setError("Usa una versión diferente a la del procedimiento original.");
+
       return;
     }
     setError(parsed.success ? "" : (parsed.error.issues[0]?.message ?? "Revisa los datos."));
@@ -105,6 +115,7 @@ export function ProcedureForm({
   if (products.isPending || methods.isPending)
     return <LoadingState label="Cargando productos y métodos" />;
   const failed = products.error ?? methods.error;
+
   if (failed)
     return (
       <ErrorState
@@ -114,170 +125,199 @@ export function ProcedureForm({
     );
   const methodItems = (methods.data?.data ?? []).filter((item) => item.habilitado !== false);
   const productItems = (products.data?.data ?? []).filter((item) => item.habilitado !== false);
+
   return (
     <Form
-      validationErrors={fieldErrors}
+      className="grid min-w-0 gap-5"
+      id={formId}
       validationBehavior="native"
+      validationErrors={fieldErrors}
       onSubmit={submit}
-      className="space-y-5"
     >
       {source ? (
         <InlineNotice
+          description="Se creará un procedimiento independiente y activo. La versión anterior conservará su estado hasta que la desactives."
           status="accent"
           title={"Basado en " + source.nombre + " · " + versionLabel(source.version)}
-          description="Se creará un procedimiento independiente y activo. La versión anterior conservará su estado hasta que la desactives."
         />
       ) : null}
       {!methodItems.length ? (
         <InlineNotice
+          description="Registra un método en Maestros antes de crear un procedimiento."
           status="warning"
           title="Faltan métodos de muestreo"
-          description="Registra un método en Maestros antes de crear un procedimiento."
         />
       ) : null}
-      <fieldset
-        disabled={create.isPending}
-        className="grid gap-5"
-        onChange={() => {
-          setFieldErrors((previous) => (Object.keys(previous).length ? {} : previous));
-          setError("");
-        }}
-      >
-        <TextField variant="secondary" isRequired name="nombre" defaultValue={source?.nombre ?? ""}>
-          <Label>Nombre del procedimiento</Label>
-          <Input
-            placeholder="Ej. Muestreo de palta para recepción"
-            variant="secondary"
-            maxLength={150}
-          />
-          <FieldError />
-        </TextField>
-        <TextField variant="secondary" isRequired name="version" defaultValue={source ? "" : "1.0"}>
-          <Label>Versión</Label>
-          <Input variant="secondary" maxLength={30} placeholder={source ? "Ej. 2.0" : "Ej. 1.0"} />
-          <FieldError />
-        </TextField>
-        <p className="-mt-3 text-xs text-muted">
-          Usa una versión como 1.0 o 2.1. El prefijo v se añade al mostrarla.
-        </p>
-        <CatalogSelect
-          label="Producto"
-          value={String(findMaster(productItems, product)?.id ?? "")}
-          onChange={setProduct}
-          optional
-          disabled={create.isPending}
-          items={productItems.map((item) => ({
-            id: String(item.id),
-            name: `${item.nombre} · ${item.id_empresa ? "Empresa" : "Global"}`,
-          }))}
-        />
-        <CatalogSelect
-          label="Método de muestreo"
-          value={String(findMaster(methodItems, method)?.id ?? "")}
-          onChange={setMethod}
-          disabled={create.isPending}
-          items={methodItems.map((item) => ({
-            id: String(item.id),
-            name: `${item.nombre} · ${item.id_empresa ? "Empresa" : "Global"}`,
-          }))}
-        />
-        {source &&
-        (!findMaster(methodItems, method) || (product && !findMaster(productItems, product))) ? (
-          <InlineNotice
-            status="warning"
-            title="Revisa los maestros de la versión anterior"
-            description="Selecciona un producto y un método que sigan habilitados para tu empresa."
-          />
-        ) : null}
-        <TextField
-          variant="secondary"
-          isRequired
-          name="criterio_muestra"
-          defaultValue={source?.criterio_muestra ?? ""}
-        >
-          <Label>Criterio de muestra</Label>
-          <TextArea
-            variant="secondary"
-            rows={4}
-            maxLength={1500}
-            placeholder="Ej. Distribuir la muestra entre distintos puntos del lote e indicar el criterio de representatividad."
-            minLength={10}
-          />
-          <FieldError />
-        </TextField>
-        <TextField
-          variant="secondary"
-          isRequired
-          name="seleccion_frutos"
-          defaultValue={source?.seleccion_frutos ?? ""}
-        >
-          <Label>Instrucciones de selección de frutos</Label>
-          <TextArea
-            placeholder="Ej. Seleccionar frutos de diferentes cajas y posiciones sin elegir únicamente los visibles."
-            minLength={10}
-            variant="secondary"
-            rows={4}
-            maxLength={1500}
-          />
-          <FieldError />
-        </TextField>
-        <div className="grid gap-4 sm:grid-cols-2">
+      <fieldset className="grid min-w-0 gap-5" disabled={create.isPending}>
+        <section className="grid min-w-0 gap-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+          <h2 className="font-semibold">1. Identificación y alcance</h2>
           <TextField
-            variant="secondary"
-            name="tamano_recomendado"
-            type="number"
-            value={recommendedSize}
-            onChange={setRecommendedSize}
-          >
-            <Label>Tamaño recomendado</Label>
-            <Input placeholder="Ej. 30" variant="secondary" min={1} max={100000} step={1} />
-            <FieldError />
-          </TextField>
-          <TextField
-            variant="secondary"
             isRequired
-            name="max_frutos"
-            type="number"
-            value={maximum}
-            onChange={setMaximum}
+            defaultValue={source?.nombre ?? ""}
+            name="nombre"
+            variant="secondary"
           >
-            <Label>Máximo de frutos</Label>
-            <Input placeholder="Ej. 60" variant="secondary" min={1} max={100000} step={1} />
+            <Label>Nombre del procedimiento</Label>
+            <Input
+              maxLength={150}
+              placeholder="Ej. Muestreo de palta para recepción"
+              variant="secondary"
+            />
             <FieldError />
           </TextField>
-        </div>
-        <p className="text-xs leading-relaxed text-muted">
-          Define las cantidades según el protocolo autorizado. El tamaño recomendado no debe superar
-          el máximo de frutos.
-        </p>
-        {Number(maximum) === 1 || (recommendedSize !== "" && Number(recommendedSize) === 1) ? (
-          <InlineNotice
-            status="warning"
-            title="Revisa el tamaño de muestra"
-            description="Se ha indicado un solo fruto. Confirma que esta cantidad corresponde al protocolo; AgroCloud no determina su representatividad."
+          <TextField
+            isRequired
+            defaultValue={source ? "" : "1.0"}
+            name="version"
+            variant="secondary"
+          >
+            <Label>Versión</Label>
+            <Input
+              maxLength={30}
+              placeholder={source ? "Ej. 2.0" : "Ej. 1.0"}
+              variant="secondary"
+            />
+            <FieldError />
+          </TextField>
+          <p className="-mt-3 text-xs text-muted">
+            Usa una versión como 1.0 o 2.1. El prefijo v se añade al mostrarla.
+          </p>
+          <CatalogSelect
+            optional
+            disabled={create.isPending}
+            items={productItems.map((item) => ({
+              id: String(item.id),
+              name: item.nombre,
+            }))}
+            label="Producto"
+            value={String(findMaster(productItems, product)?.id ?? "")}
+            onChange={setProduct}
           />
-        ) : null}
-        <Checkbox isSelected={population} onChange={setPopulation} isDisabled={create.isPending}>
-          <Checkbox.Content>
-            <Checkbox.Control>
-              <Checkbox.Indicator />
-            </Checkbox.Control>
-            <Label>Requiere documentar la población estimada</Label>
-          </Checkbox.Content>
-        </Checkbox>
+          <CatalogSelect
+            disabled={create.isPending}
+            items={methodItems.map((item) => ({
+              id: String(item.id),
+              name: item.nombre,
+            }))}
+            label="Método de muestreo"
+            value={String(findMaster(methodItems, method)?.id ?? "")}
+            onChange={setMethod}
+          />
+          {source &&
+          (!findMaster(methodItems, method) || (product && !findMaster(productItems, product))) ? (
+            <InlineNotice
+              description="Selecciona un producto y un método que sigan habilitados para tu empresa."
+              status="warning"
+              title="Revisa los maestros de la versión anterior"
+            />
+          ) : null}
+          <p className="text-xs leading-5 text-muted">
+            Sin producto específico, el procedimiento podrá utilizarse con cualquier producto. El
+            método define cómo se realizará el muestreo.
+          </p>
+        </section>
+        <section className="grid min-w-0 gap-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+          <h2 className="font-semibold">2. Instrucciones para el inspector</h2>
+          <TextField
+            isRequired
+            defaultValue={source?.criterio_muestra ?? ""}
+            name="criterio_muestra"
+            variant="secondary"
+          >
+            <Label>Criterio de muestra</Label>
+            <TextArea
+              maxLength={1500}
+              minLength={10}
+              placeholder="Ej. Distribuir la muestra entre distintos puntos del lote e indicar el criterio de representatividad."
+              rows={4}
+              variant="secondary"
+            />
+            <FieldError />
+          </TextField>
+          <TextField
+            isRequired
+            defaultValue={source?.seleccion_frutos ?? ""}
+            name="seleccion_frutos"
+            variant="secondary"
+          >
+            <Label>Instrucciones de selección de frutos</Label>
+            <TextArea
+              maxLength={1500}
+              minLength={10}
+              placeholder="Ej. Seleccionar frutos de diferentes cajas y posiciones sin elegir únicamente los visibles."
+              rows={4}
+              variant="secondary"
+            />
+            <FieldError />
+          </TextField>
+        </section>
+        <section className="grid min-w-0 gap-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+          <h2 className="font-semibold">3. Cantidad de frutos</h2>
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+            <TextField
+              name="tamano_recomendado"
+              type="number"
+              value={recommendedSize}
+              variant="secondary"
+              onChange={setRecommendedSize}
+            >
+              <Label>Frutos recomendados (opcional)</Label>
+              <Input max={100000} min={1} placeholder="Ej. 30" step={1} variant="secondary" />
+              <FieldError />
+            </TextField>
+            <TextField
+              isRequired
+              name="max_frutos"
+              type="number"
+              value={maximum}
+              variant="secondary"
+              onChange={setMaximum}
+            >
+              <Label>Máximo de frutos</Label>
+              <Input max={100000} min={1} placeholder="Ej. 60" step={1} variant="secondary" />
+              <FieldError />
+            </TextField>
+          </div>
+          <p className="text-xs leading-relaxed text-muted">
+            Define las cantidades según el protocolo autorizado. El tamaño recomendado no debe
+            superar el máximo de frutos.
+          </p>
+          {Number(maximum) === 1 || (recommendedSize !== "" && Number(recommendedSize) === 1) ? (
+            <InlineNotice
+              description="Se ha indicado un solo fruto. Confirma que esta cantidad corresponde al protocolo; AgroCloud no determina su representatividad."
+              status="warning"
+              title="Revisa el tamaño de muestra"
+            />
+          ) : null}
+          <Checkbox isDisabled={create.isPending} isSelected={population} onChange={setPopulation}>
+            <Checkbox.Content>
+              <Checkbox.Control>
+                <Checkbox.Indicator />
+              </Checkbox.Control>
+              <Label>Requiere documentar la población estimada</Label>
+            </Checkbox.Content>
+          </Checkbox>
+          <p className="text-xs leading-5 text-muted">
+            Al activar esta opción, el inspector deberá indicar cuántos frutos estima que contiene
+            el lote.
+          </p>
+        </section>
       </fieldset>
       {error || create.error ? <FormNotice message={error || create.error?.message} /> : null}
-      <Button
-        type="submit"
-        variant="primary"
-        isDisabled={
-          create.isPending ||
-          !findMaster(methodItems, method) ||
-          Boolean(product && !findMaster(productItems, product))
-        }
-      >
-        {create.isPending ? "Guardando…" : source ? "Crear nueva versión" : "Crear procedimiento"}
-      </Button>
+      <DrawerFormActions>
+        <Button
+          form={formId}
+          isDisabled={
+            create.isPending ||
+            !findMaster(methodItems, method) ||
+            Boolean(product && !findMaster(productItems, product))
+          }
+          type="submit"
+          variant="primary"
+        >
+          {create.isPending ? "Guardando…" : source ? "Crear nueva versión" : "Crear procedimiento"}
+        </Button>
+      </DrawerFormActions>
     </Form>
   );
 }

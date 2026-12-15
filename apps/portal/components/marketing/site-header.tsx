@@ -62,7 +62,7 @@ export function SiteHeader() {
         className="h-0.5 w-full bg-gradient-to-r from-brand-700 via-[#B7F5A2] to-brand-600"
       />
 
-      <div className="site-container flex h-18 items-center justify-between gap-3 xl:h-20">
+      <div className="site-container flex h-16 items-center justify-between gap-3 sm:h-18 xl:h-20">
         <SiteBrand />
 
         <nav
@@ -117,14 +117,14 @@ export function SiteHeader() {
           </Link>
         </div>
 
-        <div className="flex items-center gap-2 xl:hidden">
-          <ThemeSwitch className="!size-10 border border-border" />
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2 xl:hidden">
+          <ThemeSwitch className="!size-11 border border-border sm:!size-10" />
           <Button
             isIconOnly
             aria-controls="mobile-navigation"
             aria-expanded={isMenuOpen}
             aria-label={isMenuOpen ? "Cerrar menú" : "Abrir menú"}
-            className="size-10 rounded-xl"
+            className="size-11 rounded-xl sm:size-10"
             size="md"
             variant="outline"
             onPress={() => setIsMenuOpen((previous) => !previous)}
@@ -143,7 +143,7 @@ export function SiteHeader() {
           <motion.nav
             animate={{ opacity: 1, y: 0 }}
             aria-label="Navegación móvil"
-            className="max-h-[calc(100dvh-5rem)] overflow-y-auto border-t border-border bg-background px-5 py-4 shadow-xl shadow-brand-700/10 xl:hidden"
+            className="absolute inset-x-0 top-full max-h-[calc(100dvh-4.25rem)] overflow-y-auto overscroll-contain border-t border-border bg-background px-4 py-4 shadow-xl shadow-brand-700/10 sm:max-h-[calc(100dvh-5rem)] sm:px-5 xl:hidden"
             exit={{ opacity: 0, y: -8 }}
             id="mobile-navigation"
             initial={{ opacity: 0, y: -8 }}

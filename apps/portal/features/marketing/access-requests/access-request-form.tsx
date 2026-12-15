@@ -18,6 +18,7 @@ import { RepresentativeFields } from "./components/representative-fields";
 import { SubmitActions } from "./components/submit-actions";
 import { useSubmitAccessRequest } from "./hooks/use-submit-access-request";
 import { clientAccessFormSchema } from "./schema";
+import styles from "./components/access-request.module.css";
 
 const defaultValues: AccessFormValues = {
   ruc: "",
@@ -106,12 +107,15 @@ export function AccessRequestForm({
   return (
     <Form
       aria-label="Solicitud de acceso empresarial"
-      className="space-y-5"
+      className={styles.requestForm}
       validationBehavior="aria"
       onSubmit={onSubmit}
     >
-      <section className="space-y-3 rounded-2xl border border-border bg-surface p-5">
-        <h2 className="text-lg font-semibold">Plan de interés</h2>
+      <section className={styles.planSection}>
+        <div className="space-y-2">
+          <p className={styles.eyebrow}>Modalidad de acceso</p>
+          <h2>¿Cómo quieres comenzar?</h2>
+        </div>
         <CatalogSelect
           label="Selecciona cómo comenzar"
           value={selectedKey}
@@ -177,25 +181,28 @@ export function AccessRequestForm({
             .
           </p>
         ) : null}
-        <p className="text-xs leading-relaxed text-muted">
-          Esta selección no genera cobros. Primero revisaremos la empresa y enviaremos la invitación
-          de activación. El acceso gratuito empieza al activar al administrador.
-        </p>
-        <p className="text-xs text-muted">
-          ¿Tu empresa ya tiene una solicitud o una cuenta? Continúa con su revisión o{" "}
-          <Link
-            className="font-medium text-accent"
-            href={
-              selectedKey !== ":free" && /^[A-Za-z0-9_-]{1,60}$/.test(selectedKey)
-                ? "/login?" +
-                  new URLSearchParams({ next: "/settings/subscription", offer: selectedKey })
-                : "/login"
-            }
-          >
-            inicia sesión
-          </Link>
-          ; no envíes otra solicitud empresarial.
-        </p>
+        <details className={styles.planDetails}>
+          <summary>Antes de enviar la solicitud</summary>
+          <p className="mt-3 text-xs leading-relaxed text-muted">
+            Esta selección no genera cobros. Primero revisaremos la empresa y enviaremos la
+            invitación de activación. El acceso gratuito empieza al activar al administrador.
+          </p>
+          <p className="text-xs text-muted">
+            ¿Tu empresa ya tiene una solicitud o una cuenta? Continúa con su revisión o{" "}
+            <Link
+              className="font-medium text-accent"
+              href={
+                selectedKey !== ":free" && /^[A-Za-z0-9_-]{1,60}$/.test(selectedKey)
+                  ? "/login?" +
+                    new URLSearchParams({ next: "/settings/subscription", offer: selectedKey })
+                  : "/login"
+              }
+            >
+              inicia sesión
+            </Link>
+            ; no envíes otra solicitud empresarial.
+          </p>
+        </details>
       </section>
       <CompanyFields control={control} errors={errors} getValues={getValues} setValue={setValue} />
       <RepresentativeFields control={control} errors={errors} />

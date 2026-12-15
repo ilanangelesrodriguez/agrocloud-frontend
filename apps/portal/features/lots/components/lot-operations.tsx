@@ -33,7 +33,9 @@ export function LotOperations({
           className="scroll-mt-24 space-y-3 rounded-card border border-border bg-surface p-5"
           id="lot-reception"
         >
-          <h2 className="text-xl font-semibold">Recepción</h2>
+          <h2 className="text-xl font-semibold">
+            {reception ? "Recepción confirmada" : "Registrar recepción"}
+          </h2>
           <p className="text-sm leading-relaxed text-muted">
             Confirma el ingreso físico, el documento de traslado y el peso recibido antes de iniciar
             el muestreo.
@@ -72,15 +74,21 @@ export function LotOperations({
               title="Recepción pendiente"
             />
           )}
-          {reception ? (
+          {reception && canManageCompany(actor, "muestreos.ver") ? (
             <div className="border-t border-border pt-5">
               <Link
                 className="inline-flex min-h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-accent-foreground"
                 href={`/lots/${lot.id_lote}/sampling`}
               >
-                Continuar al muestreo
+                Consultar muestreo
               </Link>
             </div>
+          ) : null}
+          {reception && !canManageCompany(actor, "muestreos.ver") ? (
+            <p className="border-t border-border pt-4 text-sm leading-6 text-muted">
+              Recepción confirmada. El equipo de inspección podrá registrar el muestreo y continuar
+              con el lote.
+            </p>
           ) : null}
         </section>
       ) : null}
@@ -89,19 +97,37 @@ export function LotOperations({
           className="scroll-mt-24 space-y-2 rounded-card border border-border bg-surface p-5"
           id="lot-sampling"
         >
-          <h2 className="text-xl font-semibold">Muestreos</h2>
+          <h2 className="text-xl font-semibold">
+            {lot.muestreos?.length ? "Muestra registrada" : "Registrar muestreo"}
+          </h2>
           <p className="text-sm leading-relaxed text-muted">
-            Selecciona un procedimiento autorizado y registra una muestra para continuar con la
-            inspección de sus frutos.
+            {lot.muestreos?.length
+              ? "La muestra ya está registrada. Abre su detalle para iniciar o continuar la inspección de los frutos."
+              : "Selecciona un procedimiento autorizado y registra una muestra para continuar con la inspección de sus frutos."}
           </p>
           {lot.muestreos?.length ? (
-            <ul className="grid gap-3 pt-3 lg:grid-cols-2">
+            <ul
+              className={
+                "grid min-w-0 gap-3 pt-3 " + (lot.muestreos.length > 1 ? "lg:grid-cols-2" : "")
+              }
+            >
               {lot.muestreos.map(({ id_muestreo, metodo, tamano_muestra, estado }) => (
-                <li key={id_muestreo} className="space-y-3 rounded-xl border border-border p-5">
+                <li
+                  key={id_muestreo}
+                  className="min-w-0 space-y-3 rounded-xl border border-accent/20 bg-accent/5 p-5"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h3 className="font-semibold">Muestreo #{id_muestreo}</h3>
                     {estado ? (
-                      <StatusBadge tone="neutral">{estado.replaceAll("_", " ")}</StatusBadge>
+                      <StatusBadge tone={estado === "COMPLETADO" ? "success" : "info"}>
+                        {estado === "REGISTRADO"
+                          ? "Registrado"
+                          : estado === "EN_INSPECCION"
+                            ? "En inspección"
+                            : estado === "COMPLETADO"
+                              ? "Completado"
+                              : estado.replaceAll("_", " ").toLocaleLowerCase("es")}
+                      </StatusBadge>
                     ) : null}
                   </div>
                   <p className="text-sm text-muted">
@@ -116,10 +142,10 @@ export function LotOperations({
                   </p>
                   {canManageCompany(actor, "muestreos.ver") ? (
                     <Link
-                      className="inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-sm font-medium text-accent"
+                      className="inline-flex min-h-11 max-w-full items-center rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground"
                       href={"/samplings/" + id_muestreo}
                     >
-                      Abrir muestreo e inspecciones
+                      Continuar al muestreo →
                     </Link>
                   ) : (
                     <p className="text-sm text-muted">

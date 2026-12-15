@@ -5,14 +5,18 @@ import { useRouter } from "next/navigation";
 import { Button, Chip, Tabs } from "@heroui/react";
 import { motion, useReducedMotion } from "motion/react";
 import { InlineNotice, LoadingState, PageHeader, ErrorState } from "@agrocloud/ui";
+
+import { useInspectionDetails } from "../hooks";
+import { inspectionReviewStats } from "../review-progress";
+
+import { InspectionClosure } from "./inspection-closure";
+
 import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
 import { canManageCompany } from "@/features/company/navigation";
 import { InspectionEvidence } from "@/features/evidences/components/inspection-evidence";
-import { useInspectionDetails } from "../hooks";
 import { useLotDetails } from "@/features/lots/hooks";
-import { inspectionReviewStats } from "../review-progress";
 import { OperationNavigation } from "@/features/agricultural/shared/operation-navigation";
-import { InspectionClosure } from "./inspection-closure";
+
 export function InspectionDetails({
   id,
   view = "overview",
@@ -38,6 +42,18 @@ export function InspectionDetails({
       ? (flow?.evidenceProgress ?? undefined)
       : undefined;
   const stats = value ? inspectionReviewStats(value, progress) : undefined;
+  const canRefreshLot = Boolean(lotId && canManageCompany(actor, "lotes.ver"));
+
+  useEffect(() => {
+    if (value?.estado !== "EN_CAPTURA") return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      void inspection.refetch();
+      if (canRefreshLot) void lotProgress.refetch();
+    }, 30000);
+
+    return () => window.clearInterval(timer);
+  }, [value?.estado, inspection.refetch, lotProgress.refetch, canRefreshLot]);
   useEffect(() => {
     function restore() {
       setTab(
@@ -51,6 +67,7 @@ export function InspectionDetails({
     restore();
     window.addEventListener("hashchange", restore);
     window.addEventListener("popstate", restore);
+
     return () => {
       window.removeEventListener("hashchange", restore);
       window.removeEventListener("popstate", restore);
@@ -59,10 +76,12 @@ export function InspectionDetails({
   function select(key: string) {
     if (key === "evidences") {
       router.push("/inspections/" + id + "/evidences");
+
       return;
     }
     if (view === "evidences") {
       router.push("/inspections/" + id + (key === "overview" ? "" : "#" + key));
+
       return;
     }
     setTab(key);
@@ -77,20 +96,45 @@ export function InspectionDetails({
   if (actor && !canManageCompany(actor, "inspecciones.ver"))
     return (
       <InlineNotice
+        description="No tienes permiso para consultar inspecciones."
         status="warning"
         title="Acceso restringido"
-        description="No tienes permiso para consultar inspecciones."
       />
     );
+
   return (
     <motion.section
-      className="space-y-5"
-      initial={reducedMotion ? false : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
+      className="min-w-0 space-y-5"
+      initial={reducedMotion ? false : { opacity: 0, y: 4 }}
       transition={{ duration: reducedMotion ? 0 : 0.15 }}
     >
       <PageHeader
-        title={"Inspección #" + id}
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            {value ? (
+              <Chip
+                color={value.estado === "VALIDADA" ? "success" : "accent"}
+                size="sm"
+                variant="soft"
+              >
+                {value.estado.replaceAll("_", " ").toLocaleLowerCase("es")}
+              </Chip>
+            ) : null}
+            <Link
+              className="inline-flex min-h-10 items-center rounded-xl border border-border bg-surface px-4 text-sm font-medium"
+              href={
+                value && canManageCompany(actor, "muestreos.ver")
+                  ? "/samplings/" + value.id_muestreo
+                  : "/inspections"
+              }
+            >
+              {value && canManageCompany(actor, "muestreos.ver")
+                ? "Volver al muestreo"
+                : "Volver a inspecciones"}
+            </Link>
+          </div>
+        }
         description={
           value
             ? [
@@ -100,31 +144,7 @@ export function InspectionDetails({
               ].join(" · ")
             : "Revisión de evidencias y preparación para dictamen."
         }
-        actions={
-          <div className="flex flex-wrap items-center gap-3">
-            {value ? (
-              <Chip
-                size="sm"
-                variant="soft"
-                color={value.estado === "VALIDADA" ? "success" : "accent"}
-              >
-                {value.estado.replaceAll("_", " ").toLocaleLowerCase("es")}
-              </Chip>
-            ) : null}
-            <Link
-              href={
-                value && canManageCompany(actor, "muestreos.ver")
-                  ? "/samplings/" + value.id_muestreo
-                  : "/inspections"
-              }
-              className="inline-flex min-h-10 items-center rounded-xl border border-border bg-surface px-4 text-sm font-medium"
-            >
-              {value && canManageCompany(actor, "muestreos.ver")
-                ? "Volver al muestreo"
-                : "Volver a inspecciones"}
-            </Link>
-          </div>
-        }
+        title={"Inspección #" + id}
       />
       {inspection.isPending ? (
         <LoadingState label="Cargando inspección" />
@@ -133,20 +153,20 @@ export function InspectionDetails({
       ) : value && stats ? (
         <>
           <OperationNavigation
-            lotId={lotId}
-            samplingId={value.id_muestreo}
-            inspectionId={id}
-            current={view === "evidences" ? "evidence" : "inspection"}
+            canReadInspection={canManageCompany(actor, "inspecciones.ver")}
             canReadLot={canManageCompany(actor, "lotes.ver")}
             canReadSampling={canManageCompany(actor, "muestreos.ver")}
-            canReadInspection={canManageCompany(actor, "inspecciones.ver")}
+            current={view === "evidences" ? "evidence" : "inspection"}
+            inspectionId={id}
+            lotId={lotId}
+            samplingId={value.id_muestreo}
           />
           <Tabs
-            variant="secondary"
             selectedKey={view === "evidences" ? "evidences" : tab}
+            variant="secondary"
             onSelectionChange={(key) => select(String(key))}
           >
-            <Tabs.ListContainer>
+            <Tabs.ListContainer className="max-w-full">
               <Tabs.List aria-label="Vistas de la inspección">
                 {[
                   ["overview", "Resumen"],
@@ -174,19 +194,23 @@ export function InspectionDetails({
                   </span>
                 </div>
                 <p className="text-2xl font-semibold tabular-nums">
-                  {stats.reviewed === undefined
-                    ? "Vigencia sin verificar"
-                    : stats.reviewed + " de " + stats.relevant}
+                  {stats.relevant === 0
+                    ? "Sin evidencias aún"
+                    : stats.reviewed === undefined
+                      ? "Vigencia sin verificar"
+                      : stats.reviewed + " de " + stats.relevant}
                   <span className="ml-2 text-sm font-normal text-muted">
-                    {stats.reviewed === undefined ? "" : "evidencias con revisión vigente"}
+                    {stats.reviewed === undefined || stats.relevant === 0
+                      ? ""
+                      : "evidencias con revisión vigente"}
                   </span>
                 </p>
                 {stats.reviewed !== undefined && stats.relevant > 0 ? (
                   <progress
-                    className="h-2 w-full accent-accent"
                     aria-label="Evidencias con revisión humana vigente"
-                    value={stats.reviewed}
+                    className="h-2 w-full accent-accent"
                     max={stats.relevant}
+                    value={stats.reviewed}
                   />
                 ) : null}
                 <p className="text-sm text-muted">
@@ -194,7 +218,9 @@ export function InspectionDetails({
                     ? "La inspección fue validada. Consulta el dictamen de calidad."
                     : stats.ready
                       ? "El servicio confirma la revisión completa. Puedes continuar a validación si tienes autorización."
-                      : "Completa la cobertura de los frutos y la revisión humana vigente antes de validar."}
+                      : stats.relevant === 0
+                        ? "Comienza registrando fotografías de los frutos de la muestra. Después revisa los hallazgos antes de validar."
+                        : "Completa la cobertura de los frutos y la revisión humana vigente antes de validar."}
                 </p>
                 <dl className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-4">
                   {[
@@ -216,17 +242,6 @@ export function InspectionDetails({
                       : "La vigencia no está disponible para esta inspección mediante el flujo del lote. Las revisiones guardadas no equivalen a revisiones vigentes."}
                   </p>
                 ) : null}
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  isPending={inspection.isFetching || lotProgress.isFetching}
-                  onPress={() => {
-                    void inspection.refetch();
-                    if (lotId && canManageCompany(actor, "lotes.ver")) void lotProgress.refetch();
-                  }}
-                >
-                  Actualizar progreso
-                </Button>
               </section>
               <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-accent/25 bg-accent/5 p-5">
                 <div>
@@ -238,7 +253,9 @@ export function InspectionDetails({
                       ? "Consultar o emitir el dictamen según tus permisos."
                       : stats.ready
                         ? "Confirmar la revisión y validar la inspección."
-                        : "Revisar las evidencias pendientes de la inspección."}
+                        : stats.relevant === 0
+                          ? "Registrar las primeras evidencias de los frutos."
+                          : "Revisar las evidencias pendientes de la inspección."}
                   </p>
                 </div>
                 {value.estado === "VALIDADA" || stats.ready ? (
@@ -250,10 +267,10 @@ export function InspectionDetails({
                   </Button>
                 ) : (
                   <Link
-                    href={"/inspections/" + id + "/evidences#pending"}
                     className="inline-flex min-h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-accent-foreground"
+                    href={"/inspections/" + id + "/evidences#pending"}
                   >
-                    Gestionar evidencias →
+                    {stats.relevant === 0 ? "Registrar evidencias →" : "Gestionar evidencias →"}
                   </Link>
                 )}
               </section>
@@ -276,7 +293,6 @@ export function InspectionDetails({
           {view === "evidences" ? (
             <InspectionEvidence
               key={id}
-              initialBatchId={value.analysis_batch_id}
               aiSupported={value.ai_supported ?? false}
               canAnalyze={
                 value.ai_supported === true &&
@@ -292,30 +308,32 @@ export function InspectionDetails({
                 actor?.rol?.codigo === "INSPECTOR" &&
                 canManageCompany(actor, "inspecciones.validar")
               }
-              findings={value.hallazgos ?? []}
               canUpload={
                 value.estado === "EN_CAPTURA" &&
                 (value.id_inspector == null || value.id_inspector === actor?.id_usuario) &&
                 actor?.rol?.codigo === "INSPECTOR" &&
                 canManageCompany(actor, "inspecciones.capturar")
               }
+              findings={value.hallazgos ?? []}
               id={id}
+              initialBatchId={value.analysis_batch_id}
               photos={value.evidencias ?? []}
+              product={lotProgress.data?.lot.producto}
               sampling={value.id_muestreo}
             />
           ) : null}
           {view === "overview" && (tab === "validation" || tab === "decision") ? (
             <InspectionClosure
               key={id + tab}
-              inspection={value}
               actor={actor}
+              inspection={value}
               progress={progress}
               refreshing={inspection.isFetching || lotProgress.isFetching}
+              view={tab === "validation" ? "validation" : "decision"}
               onRefresh={() => {
                 void inspection.refetch();
                 if (lotId && canManageCompany(actor, "lotes.ver")) void lotProgress.refetch();
               }}
-              view={tab === "validation" ? "validation" : "decision"}
             />
           ) : null}
         </>

@@ -1,14 +1,13 @@
 "use client";
 
-import { AdminFilterBar, matchesSearch } from "@/features/admin/components/admin-filter-bar";
 import { useState } from "react";
-import { EmptyState, LoadingState, PagePagination, ErrorState } from "@agrocloud/ui";
+import { EmptyState, LoadingState, PagePagination, ErrorState, PageHeader } from "@agrocloud/ui";
 
 import { useAccessRequests } from "../hooks";
 
 import { RequestDetails } from "./request-details";
 
-import { AdminHeading } from "@/features/admin/components/admin-ui";
+import { AdminFilterBar, matchesSearch } from "@/features/admin/components/admin-filter-bar";
 
 export function AccessRequests() {
   const [page, setPage] = useState(1);
@@ -30,14 +29,16 @@ export function AccessRequests() {
     .sort((a, b) => (priority[a.estado] ?? 4) - (priority[b.estado] ?? 4));
 
   return (
-    <section className="space-y-4">
-      <AdminHeading title="Solicitudes empresariales" />
+    <section className="min-w-0 space-y-5">
+      <PageHeader
+        description="Revisa los datos de cada empresa y gestiona su solicitud de acceso a AgroCloud."
+        title="Solicitudes empresariales"
+      />
       <AdminFilterBar
-        search={search}
-        onSearch={setSearch}
-        status={status}
-        onStatus={setStatus}
+        mobileStatusSelect
         placeholder="RUC, razón social o correo"
+        scopeNote="Filtros de la página actual. Las solicitudes pendientes y en revisión aparecen primero."
+        search={search}
         states={[
           { id: "all", label: "Todas" },
           { id: "PENDIENTE", label: "Pendientes" },
@@ -45,10 +46,10 @@ export function AccessRequests() {
           { id: "APROBADA", label: "Aprobadas" },
           { id: "RECHAZADA", label: "Rechazadas" },
         ]}
+        status={status}
+        onSearch={setSearch}
+        onStatus={setStatus}
       />
-      <p className="text-xs text-muted">
-        Se muestran primero las pendientes y en revisión dentro de la página cargada.
-      </p>
       {requests.isPending ? (
         <LoadingState label="Cargando solicitudes" />
       ) : requests.isError ? (
@@ -60,12 +61,29 @@ export function AccessRequests() {
         />
       ) : (
         <div className="paginated-content">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+            <p>
+              <span className="font-semibold text-foreground">{rows.length}</span>{" "}
+              {rows.length === 1 ? "solicitud visible" : "solicitudes visibles"}
+            </p>
+            <p>
+              Página {page} de {requests.data.last_page}
+            </p>
+          </div>
           {rows.length ? (
             rows.map((request) => <RequestDetails key={request.id} request={request} />)
           ) : (
             <EmptyState
-              description="Las nuevas solicitudes aparecerán aquí cuando se reciban."
-              title="No hay solicitudes en esta página"
+              description={
+                search || status !== "all"
+                  ? "Prueba con otro estado o limpia los filtros para consultar las solicitudes de esta página."
+                  : "Las nuevas solicitudes aparecerán aquí cuando se reciban."
+              }
+              title={
+                search || status !== "all"
+                  ? "No hay coincidencias"
+                  : "No hay solicitudes en esta página"
+              }
             />
           )}
           <PagePagination last={requests.data.last_page} page={page} onChange={setPage} />

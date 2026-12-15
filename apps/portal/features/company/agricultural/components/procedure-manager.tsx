@@ -1,5 +1,5 @@
 "use client";
-import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
+import type { Procedure } from "../schema";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -34,15 +34,17 @@ import {
   PageHeader,
   PagePagination,
 } from "@agrocloud/ui";
-import { CreationDrawer } from "@/components/creation-drawer";
-import { useAllSamplingProcedures } from "@/features/samplings/hooks";
+
 import { useAgriculturalSettingsAccess } from "../hooks";
 import { toggleProcedure } from "../api";
-import type { Procedure } from "../schema";
+import { versionLabel, procedureKey, compareVersions } from "../procedure-display";
+
 import { ProcedureForm } from "./procedure-form";
 import { CatalogSelect } from "./catalog-select";
 
-import { versionLabel, procedureKey, compareVersions } from "../procedure-display";
+import { useAllSamplingProcedures } from "@/features/samplings/hooks";
+import { CreationDrawer } from "@/components/creation-drawer";
+import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
 
 const base = "/settings/sampling-procedures";
 
@@ -86,15 +88,19 @@ export function ProcedureManager({
       (!product || (product === "__general" ? !item.producto : item.producto === product)),
   );
   const groups = new Map<string, Procedure[]>();
+
   for (const item of rows) {
     const key = procedureKey(item);
     const group = groups.get(key) ?? [];
+
     group.push(item);
     groups.set(key, group);
   }
   const versionCounts = new Map<string, number>();
+
   for (const item of all) {
     const key = procedureKey(item);
+
     versionCounts.set(key, (versionCounts.get(key) ?? 0) + 1);
   }
   const cards = Array.from(groups.values()).map(
@@ -106,6 +112,7 @@ export function ProcedureManager({
     : [];
   const last = Math.max(1, Math.ceil(cards.length / 12));
   const current = Math.min(page, last);
+
   function closeCreate(next: boolean) {
     setCreating(next);
     if (!next) {
@@ -113,15 +120,10 @@ export function ProcedureManager({
       if (initialCreate) router.replace(base);
     }
   }
+
   return (
-    <section className="space-y-6">
+    <section className="min-w-0 space-y-6">
       <PageHeader
-        title="Procedimientos de muestreo"
-        description={
-          canWrite
-            ? "Gestiona las instrucciones y versiones autorizadas para el muestreo de tu empresa."
-            : "Consulta los procedimientos autorizados para el muestreo de tu empresa."
-        }
         actions={
           canWrite ? (
             <Button
@@ -135,6 +137,12 @@ export function ProcedureManager({
             </Button>
           ) : undefined
         }
+        description={
+          canWrite
+            ? "Gestiona las instrucciones y versiones autorizadas para el muestreo de tu empresa."
+            : "Consulta los procedimientos autorizados para el muestreo de tu empresa."
+        }
+        title="Procedimientos de muestreo"
       />
       {query.isPending ? (
         <LoadingState label="Cargando procedimientos" />
@@ -156,7 +164,7 @@ export function ProcedureManager({
                   <p className="text-sm text-muted">{label}</p>
                   <p className="mt-1 text-2xl font-semibold tabular-nums">{count}</p>
                 </div>
-                <span className="text-accent" aria-hidden="true">
+                <span aria-hidden="true" className="text-accent">
                   {label === "Activos" ? (
                     <FiCheckCircle />
                   ) : label === "Inactivos" ? (
@@ -168,26 +176,20 @@ export function ProcedureManager({
               </div>
             ))}
           </div>
-          <div className="grid items-end gap-4 md:grid-cols-[2fr_1fr]">
+          <div className="grid min-w-0 items-end gap-4 rounded-2xl border border-border bg-surface p-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <TextField
-              variant="secondary"
               value={search}
+              variant="secondary"
               onChange={(value) => {
                 setSearch(value);
                 setPage(1);
               }}
             >
               <Label>Buscar procedimiento</Label>
-              <Input variant="secondary" placeholder="Nombre, versión, producto o método" />
+              <Input placeholder="Nombre, versión, producto o método" variant="secondary" />
               <FieldError />
             </TextField>
             <CatalogSelect
-              label="Producto"
-              value={product}
-              onChange={(value) => {
-                setProduct(value);
-                setPage(1);
-              }}
               optional
               emptyLabel="Todos"
               items={[
@@ -200,11 +202,17 @@ export function ProcedureManager({
                   ),
                 ).map((value) => ({ id: value, name: value })),
               ]}
+              label="Producto"
+              value={product}
+              onChange={(value) => {
+                setProduct(value);
+                setPage(1);
+              }}
             />
           </div>
           <Tabs
-            variant="secondary"
             selectedKey={status}
+            variant="secondary"
             onSelectionChange={(key) => {
               setStatus(String(key));
               setPage(1);
@@ -227,7 +235,6 @@ export function ProcedureManager({
           </Tabs>
           {!rows.length ? (
             <EmptyState
-              title="No hay procedimientos"
               description={
                 all.length
                   ? "Prueba otros filtros."
@@ -235,6 +242,7 @@ export function ProcedureManager({
                     ? "Crea el primer procedimiento para habilitar el muestreo de tus lotes."
                     : "Todavía no hay procedimientos autorizados disponibles. Consulta con la administración de tu empresa."
               }
+              title="No hay procedimientos"
             />
           ) : (
             <div className="paginated-content">
@@ -252,8 +260,8 @@ export function ProcedureManager({
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <Link
-                          href={base + "/" + item.id}
                           className="break-words text-base font-semibold hover:text-accent"
+                          href={base + "/" + item.id}
                         >
                           {item.nombre}
                         </Link>
@@ -261,7 +269,7 @@ export function ProcedureManager({
                           {item.producto || "Todos los productos"} · {versionLabel(item.version)}
                         </p>
                       </div>
-                      <Chip size="sm" variant="soft" color={item.activo ? "success" : "default"}>
+                      <Chip color={item.activo ? "success" : "default"} size="sm" variant="soft">
                         {item.activo ? "Activo" : "Inactivo"}
                       </Chip>
                     </div>
@@ -277,18 +285,18 @@ export function ProcedureManager({
                     ) : null}
                     <div className="mt-auto flex flex-wrap items-center gap-2">
                       <Link
-                        href={base + "/" + item.id}
                         className="inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-sm font-medium text-accent"
+                        href={base + "/" + item.id}
                       >
                         Ver detalles
                       </Link>
                       {canWrite ? (
                         <Dropdown>
                           <Button
-                            size="sm"
-                            variant="tertiary"
                             isIconOnly
                             aria-label={"Acciones de " + item.nombre}
+                            size="sm"
+                            variant="tertiary"
                           >
                             <FiMoreHorizontal aria-hidden="true" />
                           </Button>
@@ -319,8 +327,8 @@ export function ProcedureManager({
                         </Dropdown>
                       ) : null}
                       <Link
-                        href={base + "/" + item.id + "#version-history"}
                         className="w-full text-xs font-medium text-accent underline-offset-4 hover:underline"
+                        href={base + "/" + item.id + "#version-history"}
                       >
                         Ver historial · {versionCounts.get(procedureKey(item)) ?? 1}{" "}
                         {(versionCounts.get(procedureKey(item)) ?? 1) === 1
@@ -331,18 +339,18 @@ export function ProcedureManager({
                   </article>
                 ))}
               </div>
-              <PagePagination page={current} last={last} onChange={setPage} />
+              <PagePagination last={last} page={current} onChange={setPage} />
             </div>
           )}
         </>
       )}
       <CreationDrawer
-        open={creating && canWrite}
-        onOpenChange={closeCreate}
         busy={busy}
-        title={source ? "Nueva versión" : "Nuevo procedimiento"}
         description="Define las instrucciones y límites que aplicarán los inspectores."
+        open={creating && canWrite}
+        title={source ? "Nueva versión" : "Nuevo procedimiento"}
         trigger={null}
+        onOpenChange={closeCreate}
       >
         <ProcedureForm
           key={source?.id ?? "new"}
@@ -355,14 +363,14 @@ export function ProcedureManager({
         />
       </CreationDrawer>
       <CreationDrawer
+        closeLabel="Volver al listado"
+        description="Consulta la versión autorizada y sus instrucciones."
         open={Boolean(id) && !creating}
+        title="Detalle del procedimiento"
+        trigger={null}
         onOpenChange={(next) => {
           if (!next) router.push(base);
         }}
-        title="Detalle del procedimiento"
-        description="Consulta la versión autorizada y sus instrucciones."
-        trigger={null}
-        closeLabel="Volver al listado"
       >
         {query.isPending ? (
           <LoadingState label="Cargando procedimiento" />
@@ -370,13 +378,13 @@ export function ProcedureManager({
           <ErrorState error={query.error} retry={() => void query.refetch()} />
         ) : !detail ? (
           <EmptyState
-            title="Procedimiento no encontrado"
             description="No está disponible en tu empresa."
+            title="Procedimiento no encontrado"
           />
         ) : (
           <div className="space-y-5">
             <div>
-              <Chip size="sm" variant="soft" color={detail.activo ? "success" : "default"}>
+              <Chip color={detail.activo ? "success" : "default"} size="sm" variant="soft">
                 {detail.activo ? "Activo" : "Inactivo"}
               </Chip>
               <h2 className="mt-3 break-words text-xl font-semibold">{detail.nombre}</h2>
@@ -399,9 +407,9 @@ export function ProcedureManager({
             </dl>
             {detail.max_frutos === 1 || detail.tamano_recomendado === 1 ? (
               <InlineNotice
+                description="Confirma que las cantidades corresponden al protocolo autorizado. AgroCloud no determina su representatividad."
                 status="warning"
                 title="Muestra de un solo fruto"
-                description="Confirma que las cantidades corresponden al protocolo autorizado. AgroCloud no determina su representatividad."
               />
             ) : null}
             <div>
@@ -418,9 +426,9 @@ export function ProcedureManager({
             </div>
             <details
               key={detail.id}
-              id="version-history"
               open
               className="scroll-mt-4 rounded-xl border border-border p-4"
+              id="version-history"
             >
               <summary className="cursor-pointer font-semibold">
                 Historial de versiones ({history.length})
@@ -438,7 +446,7 @@ export function ProcedureManager({
                       {versionLabel(entry.version)}
                       {entry.id === detail.id ? " · En consulta" : ""}
                     </Link>
-                    <Chip size="sm" variant="soft" color={entry.activo ? "success" : "default"}>
+                    <Chip color={entry.activo ? "success" : "default"} size="sm" variant="soft">
                       {entry.activo ? "Activa" : "Inactiva"}
                     </Chip>
                   </li>
@@ -493,19 +501,19 @@ export function ProcedureManager({
                   {confirm?.nombre} · {confirm ? versionLabel(confirm.version) : ""}
                 </p>
                 <InlineNotice
+                  description="Los muestreos registrados conservarán su procedimiento y versión. El cambio afecta a los nuevos muestreos."
                   status="accent"
                   title="Muestreos existentes"
-                  description="Los muestreos registrados conservarán su procedimiento y versión. El cambio afecta a los nuevos muestreos."
                 />
                 {toggle.error ? <FormNotice message={toggle.error.message} /> : null}
               </AlertDialog.Body>
               <AlertDialog.Footer>
-                <Button variant="secondary" slot="close" isDisabled={toggle.isPending}>
+                <Button isDisabled={toggle.isPending} slot="close" variant="secondary">
                   Cancelar
                 </Button>
                 <Button
-                  variant={confirm?.activo ? "danger" : "primary"}
                   isDisabled={toggle.isPending}
+                  variant={confirm?.activo ? "danger" : "primary"}
                   onPress={() => {
                     if (confirm) toggle.mutate(confirm);
                   }}

@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   offerDetail,
   offerInput,
+  createOfferInput,
   offerKey,
   offerList,
   offerHistory,
@@ -45,7 +46,7 @@ async function save(request: NextRequest, context: Context, editing: boolean) {
   const json = await parseJson(request);
 
   if (!json.ok) return json.response;
-  const terms = offerInput.safeParse(json.body);
+  const terms = (editing ? offerInput : createOfferInput).safeParse(json.body);
 
   if (!terms.success)
     return reply({ message: terms.error.issues[0]?.message ?? "Revisa los datos." }, 422);
@@ -62,7 +63,7 @@ async function save(request: NextRequest, context: Context, editing: boolean) {
   }
 
   const creation = z
-    .object({ key: offerKey.refine((value) => value !== "new") })
+    .object({ key: offerKey.refine((value) => value !== "new").optional() })
     .safeParse(json.body);
 
   if (!creation.success) return reply({ message: "Ingresa una clave válida." }, 422);

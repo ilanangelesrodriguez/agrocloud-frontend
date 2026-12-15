@@ -8,9 +8,9 @@ export function ModelPanel() {
   const versions = useAi("model/versions", aiVersions);
   if (model.isPending || versions.isPending)
     return <LoadingState label="Consultando modelo y versiones" />;
-  if (model.isError) return <ErrorState error={model.error} retry={() => model.refetch()} />;
-  if (versions.isError)
-    return <ErrorState error={versions.error} retry={() => versions.refetch()} />;
+  const retry = () => Promise.all([model.refetch(), versions.refetch()]);
+  if (model.isError) return <ErrorState size="compact" error={model.error} retry={retry} />;
+  if (versions.isError) return <ErrorState size="compact" error={versions.error} retry={retry} />;
   const data = model.data;
   return (
     <section className="space-y-5">

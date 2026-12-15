@@ -1,13 +1,9 @@
 "use client";
-import { fieldErrorsFrom } from "@/lib/form-fields";
-import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
 
 import type { FormEvent } from "react";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
-import { canManageCompany } from "@/features/company/navigation";
 import {
   Button,
   Checkbox,
@@ -28,6 +24,11 @@ import { samplingInput } from "../schema";
 import { registerSampling } from "../api";
 import { useAllSamplingProcedures } from "../hooks";
 
+import { canManageCompany } from "@/features/company/navigation";
+import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
+import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
+import { fieldErrorsFrom } from "@/lib/form-fields";
+
 export function SamplingForm({
   lotId,
   product,
@@ -43,6 +44,10 @@ export function SamplingForm({
   const [selected, setSelected] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [workload, setWorkload] = useState(false);
+  const [needsWorkload, setNeedsWorkload] = useState(false);
+  const [size, setSize] = useState<string | null>(null);
+  const [populationValue, setPopulationValue] = useState("");
+  const [populationOpen, setPopulationOpen] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const query = useAllSamplingProcedures(canManageCompany(actor, "muestreos.crear"), {
@@ -51,7 +56,15 @@ export function SamplingForm({
     activo: true,
   });
   const procedures = query.data?.data ?? [];
-  const procedure = procedures.find((item) => String(item.id) === selected);
+  const effectiveSelection = selected || (procedures.length === 1 ? String(procedures[0].id) : "");
+  const procedure = procedures.find((item) => String(item.id) === effectiveSelection);
+  const sampleSize = size ?? String(procedure?.tamano_recomendado ?? "");
+  const deviates = Boolean(
+    procedure?.tamano_recomendado &&
+    sampleSize !== "" &&
+    Number(sampleSize) !== procedure.tamano_recomendado,
+  );
+  const includePopulation = Boolean(procedure?.requiere_poblacion || populationOpen);
   const save = useMutation({
     mutationFn: (input: object) => registerSampling(lotId, input),
     onSuccess: async ({ data }) => {
@@ -62,6 +75,14 @@ export function SamplingForm({
       }
     },
     retry: false,
+    onError: (failure) => {
+      if (/high workload|carga.*trabajo/i.test(failure.message)) {
+        setNeedsWorkload(true);
+        setError(
+          "El servicio requiere confirmar la carga de trabajo de esta muestra. Revisa la confirmación indicada antes de volver a enviar.",
+        );
+      }
+    },
   });
 
   function choose(value: string) {
@@ -69,6 +90,12 @@ export function SamplingForm({
     setSelected(value);
     setConfirmed(false);
     setWorkload(false);
+    setNeedsWorkload(false);
+    setSize(null);
+    setPopulationValue("");
+    setPopulationOpen(false);
+    setError("");
+    save.reset();
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -77,9 +104,9 @@ export function SamplingForm({
     const fields = new FormData(event.currentTarget);
     const text = (field: string) => String(fields.get(field) ?? "").trim() || undefined;
     const count = Number(text("tamano_muestra"));
-    const population = text("poblacion_estimada");
-    const source = text("fuente_poblacion");
-    const reason = text("motivo_desviacion");
+    const population = includePopulation ? text("poblacion_estimada") : undefined;
+    const source = population ? text("fuente_poblacion") : undefined;
+    const reason = deviates ? text("motivo_desviacion") : undefined;
 
     if (
       count > procedure.max_frutos ||
@@ -137,18 +164,19 @@ export function SamplingForm({
     );
 
   return (
-    <div className="space-y-6 pt-3">
+    <div className="min-w-0 space-y-5 pt-3">
       <Select
-        variant="secondary"
+        className="min-w-0"
         isDisabled={save.isPending || !procedures.length}
         placeholder="Selecciona un procedimiento"
-        value={selected || null}
+        value={effectiveSelection || null}
+        variant="secondary"
         onChange={(value) => choose(typeof value === "string" ? value : "")}
       >
         <Label>Procedimiento autorizado</Label>
-        <Select.Trigger>
-          <Select.Value />
-          <Select.Indicator />
+        <Select.Trigger className="h-11 min-h-11 w-full min-w-0">
+          <Select.Value className="min-w-0 flex-1 truncate text-left" />
+          <Select.Indicator className="shrink-0" />
         </Select.Trigger>
         <Select.Popover>
           <ListBox aria-label="Procedimientos">
@@ -161,25 +189,27 @@ export function SamplingForm({
         </Select.Popover>
         <FieldError />
       </Select>
+      {procedures.length === 1 ? (
+        <p className="text-xs text-muted">
+          Se seleccionó el único procedimiento activo para este producto. Revisa sus instrucciones
+          antes de confirmar.
+        </p>
+      ) : null}
       {procedures.length ? null : (
         <EmptyState
-          title="No hay procedimientos activos"
           description="No hay un procedimiento activo para este producto. Solicita al administrador de tu empresa que lo registre en Configuración / Procedimientos."
+          title="No hay procedimientos activos"
         />
       )}
       {procedure ? (
         <Form
-          validationErrors={fieldErrors}
-          validationBehavior="native"
           key={procedure.id}
-          className="space-y-6"
+          className="grid min-w-0 gap-5"
+          validationBehavior="native"
+          validationErrors={fieldErrors}
           onSubmit={submit}
         >
-          <fieldset
-            onInputCapture={() => setFieldErrors({})}
-            className="grid gap-5 sm:grid-cols-2"
-            disabled={save.isPending}
-          >
+          <fieldset className="grid min-w-0 gap-5 sm:grid-cols-2" disabled={save.isPending}>
             <div className="space-y-4 rounded-2xl border border-accent/20 bg-accent/5 p-5 sm:col-span-2">
               <div>
                 <h3 className="font-semibold">Instrucciones del procedimiento</h3>
@@ -190,13 +220,13 @@ export function SamplingForm({
               <div className="grid gap-4 lg:grid-cols-2">
                 <div>
                   <h4 className="text-sm font-semibold">Criterio de muestra</h4>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed">
+                  <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed [overflow-wrap:anywhere]">
                     {procedure.criterio_muestra}
                   </p>
                 </div>
                 <div>
                   <h4 className="text-sm font-semibold">Selección de frutos</h4>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed">
+                  <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed [overflow-wrap:anywhere]">
                     {procedure.seleccion_frutos}
                   </p>
                 </div>
@@ -209,69 +239,123 @@ export function SamplingForm({
               ) : null}
             </div>
             <TextField
-              variant="secondary"
               isRequired
-              defaultValue={String(procedure.tamano_recomendado ?? "")}
               name="tamano_muestra"
               type="number"
+              value={sampleSize}
+              variant="secondary"
+              onChange={(value) => {
+                setSize(value);
+                setWorkload(false);
+                setNeedsWorkload(false);
+              }}
             >
-              <Label>Tamaño de muestra (máximo {procedure.max_frutos})</Label>
+              <Label>Frutos a muestrear</Label>
               <Input
-                placeholder="Ej. 30 frutos"
-                variant="secondary"
                 max={procedure.max_frutos}
                 min={1}
-              />
-              <FieldError />
-            </TextField>
-            <TextField
-              variant="secondary"
-              isRequired={procedure.requiere_poblacion}
-              name="poblacion_estimada"
-              type="number"
-            >
-              <Label>Población estimada</Label>
-              <Input
-                placeholder="Ingresa población estimada"
+                placeholder="Ej. 30 frutos"
+                step={1}
                 variant="secondary"
-                max={100000000}
-                min={1}
               />
+              <p className="text-xs leading-5 text-muted">
+                Máximo autorizado: {procedure.max_frutos} frutos.{" "}
+                {procedure.tamano_recomendado
+                  ? `Recomendado: ${procedure.tamano_recomendado}.`
+                  : "Indica la cantidad según las instrucciones."}
+              </p>
               <FieldError />
             </TextField>
-            <TextField
-              variant="secondary"
-              isRequired={procedure.requiere_poblacion}
-              name="fuente_poblacion"
-            >
-              <Label>Fuente de la estimación</Label>
-              <Input
-                placeholder="Ingresa fuente de la estimación"
+            {!procedure.requiere_poblacion ? (
+              <div className="flex items-end">
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="secondary"
+                  onPress={() => setPopulationOpen(!populationOpen)}
+                >
+                  {populationOpen
+                    ? "Omitir población opcional"
+                    : "Añadir población estimada (opcional)"}
+                </Button>
+              </div>
+            ) : null}
+            {includePopulation ? (
+              <>
+                <TextField
+                  isRequired={procedure.requiere_poblacion}
+                  name="poblacion_estimada"
+                  type="number"
+                  value={populationValue}
+                  variant="secondary"
+                  onChange={setPopulationValue}
+                >
+                  <Label>Frutos estimados en el lote</Label>
+                  <Input
+                    max={100000000}
+                    min={1}
+                    placeholder="Ej. 10000"
+                    step={1}
+                    variant="secondary"
+                  />
+                  <p className="text-xs leading-5 text-muted">
+                    Cantidad total de frutos del lote, no su peso. Debe ser igual o mayor que la
+                    muestra.{" "}
+                    {procedure.requiere_poblacion
+                      ? "Este procedimiento exige documentarla."
+                      : "Dato opcional."}
+                  </p>
+                  <FieldError />
+                </TextField>
+                <TextField
+                  isRequired={procedure.requiere_poblacion || populationValue !== ""}
+                  name="fuente_poblacion"
+                  variant="secondary"
+                >
+                  <Label>Fuente de la estimación</Label>
+                  <Input
+                    maxLength={500}
+                    placeholder="Ej. 200 cajas × 50 frutos por caja, según conteo de recepción"
+                    variant="secondary"
+                  />
+                  <FieldError />
+                </TextField>
+              </>
+            ) : null}
+            {deviates ? (
+              <TextField
+                isRequired
+                className="sm:col-span-2"
+                name="motivo_desviacion"
                 variant="secondary"
-                maxLength={500}
-              />
-              <FieldError />
-            </TextField>
-            <TextField variant="secondary" className="sm:col-span-2" name="motivo_desviacion">
-              <Label>Motivo si difiere del tamaño recomendado</Label>
-              <TextArea
-                placeholder="Ingresa motivo si difiere del tamaño recomendado"
-                variant="secondary"
-                rows={2}
-                maxLength={1500}
-              />
-              <FieldError />
-            </TextField>
-            <TextField variant="secondary" className="sm:col-span-2" name="observaciones">
-              <Label>Observaciones</Label>
-              <TextArea
-                placeholder="Añade los detalles relevantes"
-                variant="secondary"
-                rows={3}
-                maxLength={3000}
-              />
-              <FieldError />
-            </TextField>
+              >
+                <Label>Justificación de la cantidad de frutos</Label>
+                <TextArea
+                  maxLength={1500}
+                  placeholder="Explica por qué la cantidad difiere de la recomendada por el procedimiento."
+                  rows={2}
+                  variant="secondary"
+                />
+                <FieldError />
+              </TextField>
+            ) : null}
+            <details className="min-w-0 rounded-xl border border-border p-4 sm:col-span-2">
+              <summary className="cursor-pointer text-sm font-medium">
+                Añadir observaciones (opcional)
+              </summary>
+              <div className="mt-3">
+                <TextField className="sm:col-span-2" name="observaciones" variant="secondary">
+                  <Label>Observaciones</Label>
+                  <TextArea
+                    maxLength={3000}
+                    placeholder="Añade los detalles relevantes"
+                    rows={3}
+                    variant="secondary"
+                  />
+                  <FieldError />
+                </TextField>
+              </div>
+            </details>
             <Checkbox
               className="sm:col-span-2"
               isDisabled={save.isPending}
@@ -285,25 +369,34 @@ export function SamplingForm({
                 <Label>Confirmo las instrucciones del procedimiento</Label>
               </Checkbox.Content>
             </Checkbox>
-            <Checkbox
-              className="sm:col-span-2"
-              isDisabled={save.isPending}
-              isSelected={workload}
-              onChange={setWorkload}
-            >
-              <Checkbox.Content>
-                <Checkbox.Control>
-                  <Checkbox.Indicator />
-                </Checkbox.Control>
-                <Label>
-                  Confirmo la carga de trabajo si la muestra supera el umbral del servicio
-                </Label>
-              </Checkbox.Content>
-            </Checkbox>
+            {needsWorkload ? (
+              <Checkbox
+                className="sm:col-span-2"
+                isDisabled={save.isPending}
+                isSelected={workload}
+                onChange={setWorkload}
+              >
+                <Checkbox.Content>
+                  <Checkbox.Control>
+                    <Checkbox.Indicator />
+                  </Checkbox.Control>
+                  <Label>Confirmo la carga de trabajo para registrar {sampleSize} frutos</Label>
+                </Checkbox.Content>
+              </Checkbox>
+            ) : null}
           </fieldset>
           {error || save.error ? <FormNotice message={error || save.error?.message} /> : null}
-          <Button isDisabled={!confirmed || save.isPending} type="submit" variant="primary">
-            Registrar muestreo
+          <p className="text-xs leading-5 text-muted">
+            Al guardar, se registrarán los frutos de la muestra y podrás continuar con su
+            inspección.
+          </p>
+          <Button
+            className="w-full sm:w-fit"
+            isDisabled={!confirmed || save.isPending || (needsWorkload && !workload)}
+            type="submit"
+            variant="primary"
+          >
+            {save.isPending ? "Registrando…" : "Registrar muestreo"}
           </Button>
         </Form>
       ) : null}

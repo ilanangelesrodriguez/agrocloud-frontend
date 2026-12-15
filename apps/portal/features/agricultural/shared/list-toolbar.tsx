@@ -24,26 +24,31 @@ export function ListToolbar({
   serverStatus?: boolean;
 }) {
   return (
-    <div className="grid gap-3 rounded-card border border-border bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-      <TextField variant="secondary" className="w-full" value={search} onChange={onSearchChange}>
-        <Label>Buscar en la página cargada</Label>
-        <Input variant="secondary" className="w-full" placeholder={placeholder} />
+    <div className="grid min-w-0 gap-4 rounded-card border border-border bg-surface p-4 sm:p-5">
+      <TextField
+        className="min-w-0 w-full"
+        value={search}
+        variant="secondary"
+        onChange={onSearchChange}
+      >
+        <Label>Buscar en esta página</Label>
+        <Input className="w-full" placeholder={placeholder} variant="secondary" />
         <FieldError />
       </TextField>
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex min-w-0 flex-wrap items-end gap-3">
         {onStatusChange ? (
           <Select
-            variant="secondary"
             aria-label="Filtrar por estado"
-            className="min-w-44"
+            className="min-w-0 w-full sm:max-w-xs"
             placeholder="Todos los estados"
             value={status || null}
+            variant="secondary"
             onChange={(value) => onStatusChange(typeof value === "string" ? value : "")}
           >
             <Label>Estado</Label>
-            <Select.Trigger>
-              <Select.Value />
-              <Select.Indicator />
+            <Select.Trigger className="h-11 min-h-11 w-full min-w-0">
+              <Select.Value className="min-w-0 flex-1 truncate text-left" />
+              <Select.Indicator className="shrink-0" />
             </Select.Trigger>
             <Select.Popover>
               <ListBox aria-label="Estados de lotes">
@@ -76,10 +81,10 @@ export function ListToolbar({
           </Button>
         ) : null}
       </div>
-      <p className="text-xs text-muted sm:col-span-2">
+      <p className="border-t border-border pt-3 text-xs leading-5 text-muted">
         {serverStatus
-          ? "El estado filtra todos los lotes desde el servidor. La búsqueda de texto se limita a la página cargada; cambia de página para consultar otros registros."
-          : "La búsqueda y el filtro actúan únicamente sobre la página que devolvió el servidor. Cambia de página para consultar otros registros."}
+          ? "El estado se aplica a todos los lotes. El texto busca en esta página; usa la paginación para revisar más resultados."
+          : "La búsqueda se aplica a esta página. Usa la paginación para consultar otros registros."}
       </p>
     </div>
   );

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Accordion, Input, Label, TextField, FieldError } from "@heroui/react";
 import { FiCheck, FiShield, FiSearch } from "react-icons/fi";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@agrocloud/ui";
+
 import { useCompanyPermissions, useCompanyRoles } from "../hooks";
 
 type Permission = { codigo: string; nombre?: string | null };
@@ -23,14 +24,17 @@ const moduleNames: Record<string, string> = {
 
 function PermissionGroups({ permissions }: { permissions: Permission[] }) {
   const groups = new Map<string, Permission[]>();
+
   for (const permission of permissions) {
     const key = permission.codigo.split(".")[0];
+
     groups.set(key, [...(groups.get(key) ?? []), permission]);
   }
+
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       {Array.from(groups, ([module, entries]) => (
-        <section key={module} className="space-y-3">
+        <section key={module} className="min-w-0 space-y-3 rounded-xl bg-default/40 p-3">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
             {moduleNames[module] ?? module.replaceAll("_", " ")}
           </h3>
@@ -38,7 +42,9 @@ function PermissionGroups({ permissions }: { permissions: Permission[] }) {
             {entries.map((permission) => (
               <li key={permission.codigo} className="flex items-start gap-2 text-sm">
                 <FiCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent" />
-                <span>{permission.nombre ?? permission.codigo}</span>
+                <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                  {permission.nombre ?? permission.codigo}
+                </span>
               </li>
             ))}
           </ul>
@@ -63,10 +69,10 @@ export function CompanyRoles() {
   const ownPermissions = permissions.data?.data ?? [];
 
   return (
-    <section className="space-y-6">
+    <section className="min-w-0 space-y-6">
       <PageHeader
-        title="Roles y permisos"
         description="Consulta los accesos de cada rol y los permisos habilitados para tu cuenta."
+        title="Roles y permisos"
       />
       {failed ? (
         <ErrorState
@@ -87,18 +93,27 @@ export function CompanyRoles() {
               <p className="mt-2 text-3xl font-semibold tabular-nums">{ownPermissions.length}</p>
             </div>
           </div>
-          <TextField variant="secondary" value={search} onChange={setSearch} className="max-w-lg">
+          <TextField
+            className="min-w-0 w-full rounded-2xl border border-border bg-surface p-5"
+            value={search}
+            variant="secondary"
+            onChange={setSearch}
+          >
             <Label className="flex items-center gap-2">
               <FiSearch aria-hidden="true" /> Buscar rol o permiso
             </Label>
             <Input
-              variant="secondary"
               className="w-full"
               placeholder="Ej. recepción, usuarios o lotes"
+              variant="secondary"
             />
             <FieldError />
           </TextField>
-          <div className="grid items-start gap-6 xl:grid-cols-[1.2fr_1fr]">
+          <p className="text-xs leading-5 text-muted">
+            Abre un rol para consultar sus permisos. La asignación de roles se realiza desde
+            Usuarios; tus permisos efectivos corresponden a la sesión actual.
+          </p>
+          <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
             <section className="space-y-4">
               <h2 className="text-lg font-semibold">Accesos por rol</h2>
               {visible.length ? (
@@ -133,8 +148,8 @@ export function CompanyRoles() {
                 </Accordion>
               ) : (
                 <EmptyState
-                  title="No se encontraron roles"
                   description="Prueba con otro nombre o permiso."
+                  title="No se encontraron roles"
                 />
               )}
             </section>

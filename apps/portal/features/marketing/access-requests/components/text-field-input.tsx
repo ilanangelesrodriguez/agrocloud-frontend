@@ -9,6 +9,7 @@ import { Controller } from "react-hook-form";
 import { FiAtSign, FiHash, FiPhone } from "react-icons/fi";
 
 import { fieldSurface, fieldSurfaceInvalid } from "./field-styles";
+import styles from "./access-request.module.css";
 
 type FieldName = Exclude<keyof AccessFormValues, "consentimiento" | "tipo_empresa" | "uso">;
 
@@ -81,7 +82,7 @@ export function AccessTextField({
         return (
           <TextField variant="secondary" className="min-w-0" isInvalid={Boolean(error)} name={name}>
             <Label className="text-sm font-medium text-foreground">{label} *</Label>
-            <div className="flex items-start gap-2">
+            <div className={styles.fieldRow}>
               <div className="min-w-0 flex-1">
                 {PrefixIcon ? (
                   <InputGroup variant="secondary" className={`min-h-11 w-full ${surface}`}>

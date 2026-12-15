@@ -1,0 +1,136 @@
+.faq {
+  min-width: 0;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.125rem;
+  background: var(--surface);
+}
+.item {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.item + .item {
+  border-top: 1px solid var(--border);
+}
+.item::after {
+  display: none;
+}
+.item[data-expanded] {
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+}
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-height: 4rem;
+  padding: 1rem 1.25rem;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+.trigger:hover {
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+.trigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+.question {
+  flex: 1;
+  min-width: 0;
+  color: var(--foreground);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.indicator {
+  display: grid;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--background);
+  color: var(--accent);
+}
+.answer {
+  padding: 0 3.75rem 1.25rem 1.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.75;
+}
+.help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background: var(--background);
+}
+.help p {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.helpLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.helpLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.helpLink:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 0.25rem;
+}
+@media (max-width: 767px) {
+  .trigger {
+    min-height: 3.75rem;
+    padding: 0.875rem 1rem;
+    gap: 0.75rem;
+  }
+  .question {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .indicator {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .answer {
+    padding: 0 1rem 1rem;
+    font-size: 0.875rem;
+    line-height: 1.7;
+  }
+  .help {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.875rem 1rem;
+  }
+  .helpLink {
+    width: 100%;
+  }
+}

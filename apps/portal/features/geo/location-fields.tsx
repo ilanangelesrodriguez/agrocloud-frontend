@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Label, ListBox, Select, FieldError } from "@heroui/react";
-import { bffRequest } from "@/lib/api/bff-client";
+import { Label, ListBox, Select, FieldError, TextField, Input, Description } from "@heroui/react";
 import { z } from "zod";
 
+import { bffRequest } from "@/lib/api/bff-client";
+
 const optionsSchema = z.object({ data: z.array(z.object({ code: z.string(), name: z.string() })) });
+
 type Location = {
   departamento?: string | null;
   provincia?: string | null;
@@ -52,19 +54,26 @@ export function LocationFields({
   const department = departments.data?.data.find((x) => x.code === departmentCode);
   const province = provinces.data?.data.find((x) => x.code === provinceCode);
   const district = districts.data?.data.find((x) => x.code === districtCode);
-  const incomplete = Boolean(initialCode && (!department || !province || !district));
+  const originalSelection =
+    departmentCode === initialCode.slice(0, 2) &&
+    provinceCode === initialCode.slice(0, 4) &&
+    districtCode === initialCode;
+  const incomplete = Boolean(
+    initialCode && originalSelection && (!department || !province || !district),
+  );
   const disabledByLoad = departments.isPending || departments.isError;
 
   return (
-    <section className="space-y-3 sm:col-span-2" aria-label="Ubicación geográfica">
-      <p className="text-sm font-semibold">Ubicación geográfica (UBIGEO)</p>
-      <div className="grid gap-4 sm:grid-cols-3">
+    <section aria-label="Ubicación geográfica" className="min-w-0 space-y-3 sm:col-span-2">
+      <p className="text-sm font-semibold">Ubicación geográfica</p>
+      <div className="grid min-w-0 items-start gap-4 sm:grid-cols-2">
         <Select
-          isInvalid={errors?.departamento ? true : undefined}
-          variant="secondary"
+          className="min-w-0"
           isDisabled={disabled || disabledByLoad}
+          isInvalid={errors?.departamento ? true : undefined}
+          placeholder="Selecciona"
           value={departmentCode || null}
-          placeholder="Selecciona departamento"
+          variant="secondary"
           onChange={(value) => {
             onChange?.();
             setDepartmentCode(String(value ?? ""));
@@ -73,11 +82,11 @@ export function LocationFields({
           }}
         >
           <Label>Departamento</Label>
-          <Select.Trigger className="min-h-11 w-full">
-            <Select.Value />
-            <Select.Indicator />
+          <Select.Trigger className="h-11 min-h-11 w-full min-w-0">
+            <Select.Value className="min-w-0 flex-1 truncate text-left" />
+            <Select.Indicator className="shrink-0" />
           </Select.Trigger>
-          <Select.Popover>
+          <Select.Popover className="max-w-[calc(100vw-2rem)]">
             <ListBox aria-label="Departamentos del Perú">
               {(departments.data?.data ?? []).map((item) => (
                 <ListBox.Item key={item.code} id={item.code} textValue={item.name}>
@@ -89,11 +98,12 @@ export function LocationFields({
           <FieldError>{errors?.departamento}</FieldError>
         </Select>
         <Select
-          isInvalid={errors?.provincia ? true : undefined}
-          variant="secondary"
+          className="min-w-0"
           isDisabled={disabled || !departmentCode || provinces.isPending || provinces.isError}
+          isInvalid={errors?.provincia ? true : undefined}
+          placeholder="Selecciona"
           value={provinceCode || null}
-          placeholder="Selecciona provincia"
+          variant="secondary"
           onChange={(value) => {
             onChange?.();
             setProvinceCode(String(value ?? ""));
@@ -101,11 +111,11 @@ export function LocationFields({
           }}
         >
           <Label>Provincia</Label>
-          <Select.Trigger className="min-h-11 w-full">
-            <Select.Value />
-            <Select.Indicator />
+          <Select.Trigger className="h-11 min-h-11 w-full min-w-0">
+            <Select.Value className="min-w-0 flex-1 truncate text-left" />
+            <Select.Indicator className="shrink-0" />
           </Select.Trigger>
-          <Select.Popover>
+          <Select.Popover className="max-w-[calc(100vw-2rem)]">
             <ListBox aria-label="Provincias del departamento">
               {(provinces.data?.data ?? []).map((item) => (
                 <ListBox.Item key={item.code} id={item.code} textValue={item.name}>
@@ -117,59 +127,66 @@ export function LocationFields({
           <FieldError>{errors?.provincia}</FieldError>
         </Select>
         <Select
-          isInvalid={(errors?.distrito ?? errors?.ubigeo) ? true : undefined}
-          variant="secondary"
+          className="min-w-0"
           isDisabled={disabled || !provinceCode || districts.isPending || districts.isError}
+          isInvalid={(errors?.distrito ?? errors?.ubigeo) ? true : undefined}
+          placeholder="Selecciona"
           value={districtCode || null}
-          placeholder="Selecciona distrito"
+          variant="secondary"
           onChange={(value) => {
             onChange?.();
             setDistrictCode(String(value ?? ""));
           }}
         >
           <Label>Distrito</Label>
-          <Select.Trigger className="min-h-11 w-full">
-            <Select.Value />
-            <Select.Indicator />
+          <Select.Trigger className="h-11 min-h-11 w-full min-w-0">
+            <Select.Value className="min-w-0 flex-1 truncate text-left" />
+            <Select.Indicator className="shrink-0" />
           </Select.Trigger>
-          <Select.Popover>
+          <Select.Popover className="max-w-[calc(100vw-2rem)]">
             <ListBox aria-label="Distritos de la provincia">
               {(districts.data?.data ?? []).map((item) => (
                 <ListBox.Item key={item.code} id={item.code} textValue={item.name}>
-                  {item.name} · {item.code}
+                  {item.name}
                 </ListBox.Item>
               ))}
             </ListBox>
           </Select.Popover>
           <FieldError>{errors?.distrito ?? errors?.ubigeo}</FieldError>
         </Select>
+        <TextField
+          isReadOnly
+          className="min-w-0"
+          name="ubigeo"
+          value={district?.code ?? (incomplete ? initialCode : "")}
+          variant="secondary"
+        >
+          <Label>Código UBIGEO</Label>
+          <Input className="h-11 min-h-11 w-full font-mono tabular-nums" placeholder="Automático" />
+          <Description>Se completa al seleccionar el distrito.</Description>
+        </TextField>
       </div>
       <input
-        type="hidden"
         name="departamento"
+        type="hidden"
         value={department?.name ?? (incomplete ? (initial?.departamento ?? "") : "")}
       />
       <input
-        type="hidden"
         name="provincia"
+        type="hidden"
         value={province?.name ?? (incomplete ? (initial?.provincia ?? "") : "")}
       />
       <input
-        type="hidden"
         name="distrito"
-        value={district?.name ?? (incomplete ? (initial?.distrito ?? "") : "")}
-      />
-      <input
         type="hidden"
-        name="ubigeo"
-        value={district?.code ?? (incomplete ? initialCode : "")}
+        value={district?.name ?? (incomplete ? (initial?.distrito ?? "") : "")}
       />
       <p className="text-xs text-muted" role="status">
         {departments.isError || provinces.isError || districts.isError
           ? "No se pudo consultar el catálogo UBIGEO. Reintenta antes de guardar."
           : district
-            ? `Código UBIGEO: ${district.code}`
-            : "Selecciona departamento, provincia y distrito. El UBIGEO se completa solo."}
+            ? "Ubicación seleccionada. El código se asignó automáticamente."
+            : "Selecciona primero el departamento, luego la provincia y el distrito."}
       </p>
       {incomplete && !departments.isPending && !provinces.isPending && !districts.isPending ? (
         <p className="text-xs text-warning">

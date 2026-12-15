@@ -130,7 +130,7 @@ export function PlansCarousel({ items }: Props) {
             key={index}
             aria-label={"Plan " + (index + 1) + " de " + items.length}
             aria-roledescription="diapositiva"
-            className={`min-w-0 basis-full shrink-0 snap-start md:basis-[calc(50%-0.75rem)] ${narrowCollection ? "lg:basis-[calc(50%-0.75rem)]" : "lg:basis-[calc(33.333%-1rem)]"}`}
+            className={`min-w-0 basis-full shrink-0 snap-start ${items.length === 1 ? "md:basis-full lg:basis-full" : narrowCollection ? "md:basis-[calc(50%-0.75rem)] lg:basis-[calc(50%-0.75rem)]" : "md:basis-[calc(50%-0.75rem)] lg:basis-[calc(33.333%-1rem)]"}`}
             data-plan-slide=""
             role="group"
           >

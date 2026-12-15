@@ -38,9 +38,9 @@ export function PlansState({ error, isFetching, onRetry, state }: Props) {
   const Icon = isError ? FiAlertCircle : FiInbox;
 
   return (
-    <div className="h-full" role="status">
-      <Card className="site-card h-full border border-dashed border-brand-600/30">
-        <Card.Content className="flex h-full flex-col justify-center gap-4 p-6 sm:p-7">
+    <div role="status">
+      <Card className="site-card border border-border bg-surface">
+        <Card.Content className="flex flex-col gap-3 p-5 sm:p-6">
           <span
             aria-hidden="true"
             className="grid size-11 place-items-center rounded-xl bg-brand-600/10 text-accent"

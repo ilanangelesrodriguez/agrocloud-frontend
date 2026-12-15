@@ -55,10 +55,11 @@ export const receptionInput = z.object({
   transportista: text(150),
   placa: text(20),
   peso_recibido_kg: z.number().min(0.01).max(99999999.99),
-  recibido_en: z.iso.datetime({ offset: true }),
+  recibido_en: z.iso.datetime({ offset: true }).optional(),
   observaciones: text(3000),
 });
 const reception = receptionInput.extend({
+  recibido_en: z.iso.datetime({ offset: true }),
   tipo_documento: z.string(),
   peso_recibido_kg: z.union([z.string(), z.number()]),
 });

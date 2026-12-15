@@ -1,26 +1,38 @@
 "use client";
+import Link from "next/link";
+
+import { inspectionsPage, samplingsPage } from "../operations-schema";
+import { OperationList, OperationWorkspace } from "../shared/operation-workspace";
+
 import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
 import { canManageCompany } from "@/features/company/navigation";
 import { bffRequest } from "@/lib/api/bff-client";
-import { inspectionsPage, samplingsPage } from "../operations-schema";
-import { OperationList, OperationWorkspace } from "../shared/operation-workspace";
 export function OperationsPage({ mode }: { mode: "samplings" | "inspections" }) {
   const sampling = mode === "samplings";
   const { data: actor } = useCurrentUser();
+
   return (
     <OperationWorkspace
-      title={sampling ? "Muestreos registrados" : "Inspecciones"}
       description={
         sampling
           ? "Muestras de tu empresa, frutos seleccionados e inspecciones vinculadas."
-          : "Consulta y continúa las operaciones de tu empresa."
+          : "Continúa la captura de evidencias y consulta los resultados de las inspecciones vinculadas a tus muestreos."
       }
       permission={sampling ? "muestreos.ver" : "inspecciones.ver"}
+      title={sampling ? "Muestreos registrados" : "Inspecciones"}
     >
       <OperationList
         key={mode}
-        layout={sampling ? "sampling" : "inspection"}
-        queryKey={[mode, "all"]}
+        emptyAction={
+          canManageCompany(actor, "lotes.ver") ? (
+            <Link
+              className="inline-flex min-h-10 items-center rounded-xl border border-border px-4 text-sm font-medium text-accent"
+              href="/lots"
+            >
+              Consultar lotes →
+            </Link>
+          ) : undefined
+        }
         fetchPage={async (page, signal) => {
           if (sampling) {
             const result = await bffRequest(
@@ -29,6 +41,7 @@ export function OperationsPage({ mode }: { mode: "samplings" | "inspections" }) 
               { signal },
               "agricultural",
             );
+
             return {
               meta: result.meta,
               rows: result.data.map((item) => ({
@@ -53,6 +66,7 @@ export function OperationsPage({ mode }: { mode: "samplings" | "inspections" }) 
             { signal },
             "agricultural",
           );
+
           return {
             meta: result.meta,
             rows: result.data.map((item) => ({
@@ -80,6 +94,8 @@ export function OperationsPage({ mode }: { mode: "samplings" | "inspections" }) 
             })),
           };
         }}
+        layout={sampling ? "sampling" : "inspection"}
+        queryKey={[mode, "all"]}
       />
     </OperationWorkspace>
   );

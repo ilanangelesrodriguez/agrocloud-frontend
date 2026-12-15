@@ -1,8 +1,9 @@
 "use client";
-import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
 
 import type { FormEvent } from "react";
-import { useState } from "react";
+import type { CatalogItem, CatalogType } from "../schema";
+
+import { useId, useState } from "react";
 import Link from "next/link";
 import { Button, Chip, Input, Label, TextField, toast, FieldError, Form } from "@heroui/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -16,35 +17,44 @@ import {
   PageHeader,
   PagePagination,
 } from "@agrocloud/ui";
-import { CreationDrawer } from "@/components/creation-drawer";
+
 import { catalogInput, catalogLabels } from "../schema";
-import type { CatalogItem, CatalogType } from "../schema";
 import { createCatalog, toggleCatalog } from "../api";
 import { useAgriculturalSettingsAccess, useMasterCatalog } from "../hooks";
+
 import { CatalogRename } from "./catalog-rename";
 import { CatalogSelect } from "./catalog-select";
 
+import { CreationDrawer, DrawerFormActions } from "@/components/creation-drawer";
+import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
+
+const catalogHelp: Record<CatalogType, string> = {
+  producto: "Frutas y productos que recibes en tus lotes",
+  variedad: "Variedades asociadas a cada producto",
+  unidad: "Unidades disponibles para registrar cantidades",
+  metodo: "Métodos que utilizarán los procedimientos de muestreo",
+  defecto: "Defectos que se registran durante la inspección",
+  categoria: "Clasificaciones comerciales para el resultado del lote",
+  motivo: "Causas utilizadas para documentar un rechazo",
+};
+
 export function CatalogOverview() {
   return (
-    <section className="space-y-6">
+    <section className="min-w-0 space-y-6">
       <PageHeader
-        title="Maestros agrícolas"
         description="Organiza los valores que utiliza tu empresa en lotes, muestreos e inspecciones."
+        title="Maestros agrícolas"
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {Object.entries(catalogLabels).map(([type, label]) => (
           <Link
             key={type}
-            href={"/settings/catalogs/" + type}
             className="group flex items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-6 transition-colors hover:border-accent"
+            href={"/settings/catalogs/" + type}
           >
-            <div>
+            <div className="min-w-0">
               <h2 className="font-semibold">{label}</h2>
-              <p className="mt-1 text-sm text-muted">
-                {type === "unidad"
-                  ? "Consultar unidades disponibles"
-                  : "Valores y disponibilidad de tu empresa"}
-              </p>
+              <p className="mt-1 text-sm text-muted">{catalogHelp[type as CatalogType]}</p>
             </div>
             <FiArrowRight aria-hidden="true" className="size-5 shrink-0 text-accent" />
           </Link>
@@ -55,6 +65,7 @@ export function CatalogOverview() {
 }
 
 export function CatalogManager({ type }: { type: CatalogType }) {
+  const formId = useId();
   const { canRead, canWrite } = useAgriculturalSettingsAccess();
   const query = useMasterCatalog(type, canRead, true);
   const products = useMasterCatalog("producto", canRead && type === "variedad", true);
@@ -91,6 +102,7 @@ export function CatalogManager({ type }: { type: CatalogType }) {
   );
   const last = Math.max(1, Math.ceil(rows.length / 12));
   const current = Math.min(page, last);
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (create.isPending || type === "unidad") return;
@@ -100,22 +112,21 @@ export function CatalogManager({ type }: { type: CatalogType }) {
       nombre: fields.get("nombre"),
       parent_id: type === "variedad" ? Number(parent) : null,
     });
+
     setError(parsed.success ? "" : (parsed.error.issues[0]?.message ?? "Revisa los datos."));
     if (parsed.success) create.mutate(parsed.data);
   }
+
   return (
     <section className="space-y-6">
       <PageHeader
-        title={catalogLabels[type]}
-        description="Catálogo disponible para tu empresa. Los valores globales se comparten; su disponibilidad se configura por empresa."
         actions={
           canWrite && type !== "unidad" ? (
             <CreationDrawer
-              open={open}
-              onOpenChange={setOpen}
               busy={create.isPending}
-              title="Nuevo valor maestro"
               description={catalogLabels[type]}
+              open={open}
+              title="Nuevo valor maestro"
               trigger={
                 <Button
                   variant="primary"
@@ -129,16 +140,35 @@ export function CatalogManager({ type }: { type: CatalogType }) {
                   <FiPlus aria-hidden="true" /> Nuevo valor
                 </Button>
               }
+              onOpenChange={setOpen}
             >
-              <Form validationBehavior="native" onSubmit={submit} className="space-y-5">
+              <Form
+                className="grid min-w-0 gap-5 rounded-2xl border border-border p-5"
+                id={formId}
+                validationBehavior="native"
+                onSubmit={submit}
+              >
+                <p className="text-sm leading-6 text-muted">
+                  {catalogHelp[type]}. Este valor se creará para tu empresa.
+                </p>
                 <TextField
-                  variant="secondary"
                   isRequired
-                  name="nombre"
                   isDisabled={create.isPending}
+                  name="nombre"
+                  variant="secondary"
                 >
                   <Label>Nombre</Label>
-                  <Input placeholder="Ej. María" variant="secondary" maxLength={150} />
+                  <Input
+                    maxLength={150}
+                    placeholder={
+                      type === "producto"
+                        ? "Ej. Mandarina"
+                        : type === "variedad"
+                          ? "Ej. Hass"
+                          : "Escribe un nombre descriptivo"
+                    }
+                    variant="secondary"
+                  />
                   <FieldError />
                 </TextField>
                 {type === "variedad" ? (
@@ -149,9 +179,6 @@ export function CatalogManager({ type }: { type: CatalogType }) {
                   ) : (
                     <>
                       <CatalogSelect
-                        label="Producto"
-                        value={parent}
-                        onChange={setParent}
                         disabled={create.isPending}
                         items={(products.data?.data ?? [])
                           .filter((item) => item.habilitado !== false)
@@ -159,12 +186,15 @@ export function CatalogManager({ type }: { type: CatalogType }) {
                             id: String(item.id),
                             name: item.nombre,
                           }))}
+                        label="Producto"
+                        value={parent}
+                        onChange={setParent}
                       />
                       {!products.data?.data.length ? (
                         <InlineNotice
+                          description="Las variedades deben pertenecer a un producto habilitado."
                           status="warning"
                           title="Registra un producto primero"
-                          description="Las variedades deben pertenecer a un producto habilitado."
                         />
                       ) : null}
                     </>
@@ -173,37 +203,42 @@ export function CatalogManager({ type }: { type: CatalogType }) {
                 {error || create.error ? (
                   <FormNotice message={error || create.error?.message} />
                 ) : null}
-                <Button
-                  type="submit"
-                  variant="primary"
-                  isDisabled={create.isPending || (type === "variedad" && !parent)}
-                >
-                  {create.isPending ? "Guardando…" : "Guardar valor"}
-                </Button>
+                <DrawerFormActions>
+                  <Button
+                    form={formId}
+                    isDisabled={create.isPending || (type === "variedad" && !parent)}
+                    type="submit"
+                    variant="primary"
+                  >
+                    {create.isPending ? "Guardando…" : "Guardar valor"}
+                  </Button>
+                </DrawerFormActions>
               </Form>
             </CreationDrawer>
           ) : undefined
         }
+        description="Catálogo disponible para tu empresa. Los valores globales se comparten; su disponibilidad se configura por empresa."
+        title={catalogLabels[type]}
       />
       <InlineNotice
-        status="accent"
-        title={type === "unidad" ? "Unidades de consulta" : "Disponibilidad del catálogo"}
         description={
           type === "unidad"
             ? "Las unidades están predefinidas. Puedes configurar su disponibilidad, pero no crear nuevas unidades. Los valores deshabilitados solo permanecen visibles mientras mantengas abierta esta vista."
             : "Aquí se muestran los valores habilitados. Puedes recuperar los que deshabilites mientras mantengas abierta esta vista; al salir, ya no aparecerán en el listado."
         }
+        status="accent"
+        title={type === "unidad" ? "Unidades de consulta" : "Disponibilidad del catálogo"}
       />
       <TextField
-        variant="secondary"
         value={search}
+        variant="secondary"
         onChange={(value) => {
           setSearch(value);
           setPage(1);
         }}
       >
         <Label>Buscar valor</Label>
-        <Input variant="secondary" placeholder="Buscar por nombre" />
+        <Input placeholder="Buscar por nombre" variant="secondary" />
         <FieldError />
       </TextField>
       {toggle.error && !confirm ? <FormNotice message={toggle.error.message} /> : null}
@@ -213,8 +248,8 @@ export function CatalogManager({ type }: { type: CatalogType }) {
         <ErrorState error={query.error} retry={() => void query.refetch()} />
       ) : !rows.length ? (
         <EmptyState
-          title="No hay valores disponibles"
           description="Prueba otra búsqueda o registra un valor para tu empresa."
+          title="No hay valores disponibles"
         />
       ) : (
         <div className="paginated-content">
@@ -222,10 +257,11 @@ export function CatalogManager({ type }: { type: CatalogType }) {
             {rows.slice((current - 1) * 12, current * 12).map((item) => {
               const enabled = item.habilitado !== false;
               const product = products.data?.data.find((entry) => entry.id === item.parent_id);
+
               return (
                 <div
                   key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-4 p-5"
+                  className="grid min-w-0 gap-4 p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center"
                 >
                   <div className="min-w-0">
                     <h2 className="break-words font-semibold">{item.nombre}</h2>
@@ -238,14 +274,14 @@ export function CatalogManager({ type }: { type: CatalogType }) {
                     {canWrite && item.id_empresa && type !== "unidad" ? (
                       <CatalogRename id={item.id} name={item.nombre} />
                     ) : null}
-                    <Chip size="sm" color={enabled ? "success" : "default"} variant="soft">
+                    <Chip color={enabled ? "success" : "default"} size="sm" variant="soft">
                       {enabled ? "Habilitado" : "Deshabilitado"}
                     </Chip>
                     {canWrite ? (
                       <Button
+                        isDisabled={toggle.isPending}
                         size="sm"
                         variant="secondary"
-                        isDisabled={toggle.isPending}
                         onPress={() => {
                           toggle.reset();
                           if (enabled) setConfirm(item);
@@ -260,18 +296,18 @@ export function CatalogManager({ type }: { type: CatalogType }) {
               );
             })}
           </div>
-          <PagePagination page={current} last={last} onChange={setPage} />
+          <PagePagination last={last} page={current} onChange={setPage} />
         </div>
       )}
       <CreationDrawer
+        busy={toggle.isPending}
+        description="Este cambio afecta únicamente a tu empresa."
         open={Boolean(confirm)}
+        title="Deshabilitar valor"
+        trigger={null}
         onOpenChange={(next) => {
           if (!next) setConfirm(null);
         }}
-        busy={toggle.isPending}
-        title="Deshabilitar valor"
-        description="Este cambio afecta únicamente a tu empresa."
-        trigger={null}
       >
         <p className="mb-5 text-sm">
           ¿Deshabilitar «{confirm?.nombre}»? Dejará de estar disponible en los formularios. Los
@@ -279,8 +315,8 @@ export function CatalogManager({ type }: { type: CatalogType }) {
         </p>
         {toggle.error ? <FormNotice message={toggle.error.message} /> : null}
         <Button
-          variant="danger"
           isDisabled={toggle.isPending}
+          variant="danger"
           onPress={() => {
             if (confirm) toggle.mutate({ item: confirm, active: false });
           }}

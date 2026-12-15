@@ -34,14 +34,16 @@ export function AuthGate({ children, signedOut }: { children: ReactNode; signedO
 
   if (session.isError) {
     return (
-      <ErrorState
-        className="mx-auto max-w-md py-16"
-        error={session.error}
-        retry={() => {
-          void session.refetch();
-        }}
-        title="No se pudo validar el acceso"
-      />
+      <main className="grid min-h-dvh place-items-center bg-background px-4 py-8">
+        <ErrorState
+          className="max-w-md"
+          error={session.error}
+          retry={() => {
+            void session.refetch();
+          }}
+          title="No se pudo validar el acceso"
+        />
+      </main>
     );
   }
 

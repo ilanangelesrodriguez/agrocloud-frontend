@@ -1,20 +1,23 @@
 "use client";
+import { fetchReleasedLots } from "../api";
+
 import {
   OperationList,
   OperationWorkspace,
 } from "@/features/agricultural/shared/operation-workspace";
-import { fetchReleasedLots } from "../api";
 export function ProductionPage() {
   return (
     <OperationWorkspace
-      title="Lotes liberados para producción"
       description="Lotes aprobados sin incidencias altas o críticas pendientes de cierre."
       permission="produccion.ver"
+      title="Lotes liberados para producción"
     >
       <OperationList
-        queryKey={["production"]}
+        emptyDescription="Aquí aparecerán los lotes aprobados que cumplan los requisitos de liberación y no tengan incidencias altas o críticas pendientes de cierre."
+        emptyTitle="Aún no hay lotes liberados"
         fetchPage={async (page, signal) => {
           const result = await fetchReleasedLots(page, signal);
+
           return {
             meta: result.meta,
             rows: result.data.map((lot) => ({
@@ -26,6 +29,7 @@ export function ProductionPage() {
             })),
           };
         }}
+        queryKey={["production"]}
       />
     </OperationWorkspace>
   );

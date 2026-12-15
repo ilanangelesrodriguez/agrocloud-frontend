@@ -1,8 +1,8 @@
 "use client";
-import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
 
 import type { FormEvent } from "react";
 import type { z } from "zod";
+import type { aiDetection, manualFinding } from "@/features/agricultural/inspection";
 
 import { useEffect, useRef, useState } from "react";
 import { FiCheckCircle, FiImage, FiInfo, FiTrash2 } from "react-icons/fi";
@@ -36,15 +36,19 @@ import {
   retryAnalysisBatch,
 } from "../api";
 import { useEvidenceFruits } from "../hooks";
+import { detectionColor, detectionName, detectionConfidence } from "../detection-display";
+
 import { EvidenceReview } from "./evidence-review";
 import { EvidenceDropZone } from "./evidence-drop-zone";
-import type { aiDetection, manualFinding } from "@/features/agricultural/inspection";
+
+import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
 
 export function InspectionEvidence({
   id,
   sampling,
   initialBatchId,
   aiSupported,
+  product,
   photos,
   canUpload,
   canAnalyze,
@@ -56,6 +60,7 @@ export function InspectionEvidence({
   sampling: number;
   initialBatchId?: string | null;
   aiSupported: boolean;
+  product?: string;
   photos: z.infer<typeof evidence>[];
   canUpload: boolean;
   canAnalyze: boolean;
@@ -65,6 +70,7 @@ export function InspectionEvidence({
 }) {
   const cache = useQueryClient();
   const [photoFilter, setPhotoFilter] = useState("all");
+
   useEffect(() => {
     if (window.location.hash === "#pending") setPhotoFilter("pending");
   }, []);
@@ -82,8 +88,10 @@ export function InspectionEvidence({
   const collective = useMutation({
     mutationFn: async (ids: number[]) => {
       const signature = [...ids].sort((a, b) => a - b).join(",");
+
       if (operation.current?.signature !== signature)
         operation.current = { signature, key: crypto.randomUUID() };
+
       return requestAnalysisBatch(id, ids, operation.current.key);
     },
     onSuccess: async (result) => {
@@ -109,6 +117,7 @@ export function InspectionEvidence({
       toast.success(
         "Solicitud registrada. El resultado estará disponible cuando termine el análisis.",
       );
+
       return invalidateOperationalQueries(cache, { subscription: true });
     },
     retry: false,
@@ -148,9 +157,11 @@ export function InspectionEvidence({
   const active = photos.filter((photo) =>
     ["EN_COLA", "PROCESANDO"].includes(photo.estado_ia ?? ""),
   ).length;
+  const relevantPhotos = photos.filter((photo) => photo.pertinencia !== "INVALIDA");
+  const savedReviews = relevantPhotos.filter((photo) => Boolean(photo.reviewed_at)).length;
 
   return (
-    <section className="space-y-5">
+    <section className="min-w-0 space-y-5">
       <div>
         <h2 className="text-xl font-semibold">Fotografías por fruto</h2>
         <p className="mt-1 text-sm text-muted">
@@ -158,16 +169,32 @@ export function InspectionEvidence({
         </p>
       </div>
       {!aiSupported ? (
-        <p role="status" className="rounded-xl border border-border p-3 text-sm">
-          Este producto no tiene un modelo IA compatible configurado. Puedes subir evidencias y
-          continuar con revisión manual justificada.
-        </p>
+        <div
+          className="flex min-w-0 items-start gap-3 rounded-2xl border border-warning/25 bg-warning/5 p-4 sm:p-5"
+          role="status"
+        >
+          <FiInfo aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-warning" />
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold">
+              Revisión manual{product ? ` · ${product}` : ""}
+            </h3>
+            <p className="mt-1 text-sm leading-6 text-muted">
+              No hay un modelo IA compatible habilitado para {product || "el producto de este lote"}
+              . Puedes subir fotografías, registrar los hallazgos y guardar una revisión manual
+              justificada.
+            </p>
+            <p className="mt-2 text-xs leading-5 text-muted">
+              No es un error de la fotografía. El análisis automático requiere un modelo compatible
+              con el producto.
+            </p>
+          </div>
+        </div>
       ) : null}
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
-        <div className="space-y-5 rounded-2xl border border-border bg-surface p-4 shadow-sm shadow-black/5 sm:p-6">
+      <div className="grid min-w-0 items-start gap-5 2xl:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]">
+        <div className="min-w-0 space-y-5 rounded-2xl border border-border bg-surface p-4 shadow-sm shadow-black/5 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-semibold">Añadir fotografías</h3>
+              <h3 className="text-base font-semibold">1. Añadir fotografías</h3>
               <p className="mt-1 text-xs leading-5 text-muted">
                 Organiza las imágenes por fruto antes de guardarlas.
               </p>
@@ -179,10 +206,10 @@ export function InspectionEvidence({
           {canUpload && canReadFruits ? (
             <MultipleEvidenceUpload
               key={id}
+              analysisPending={collective.isPending}
+              canAnalyze={canAnalyze}
               id={id}
               sampling={sampling}
-              canAnalyze={canAnalyze}
-              analysisPending={collective.isPending}
               onAnalyze={(ids) => collective.mutateAsync(ids).then(() => undefined)}
               onUploaded={(photoId) => setSelectedPhoto(photoId)}
             />
@@ -196,21 +223,38 @@ export function InspectionEvidence({
           )}
         </div>
         <div className="min-w-0 space-y-5 rounded-2xl border border-border bg-surface p-5 sm:p-6">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="font-semibold">Evidencias registradas</h3>
-            <span className="text-sm tabular-nums text-muted">{photos.length} fotografías</span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="font-semibold">2. Revisar evidencias</h3>
+            <span className="text-xs tabular-nums text-muted">
+              {photos.length} {photos.length === 1 ? "fotografía" : "fotografías"}
+            </span>
           </div>
-          <div className="space-y-3" aria-live="polite">
-            <p className="text-sm">
-              {completed} de {photos.length} fotografías analizadas · {active} pendientes o en
-              proceso · {failed.length} fallidas
-            </p>
-            {photos.length > 0 ? (
+          <div aria-live="polite" className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl bg-default/50 p-3">
+                <p className="text-xs text-muted">Fotografías no descartadas</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums">{relevantPhotos.length}</p>
+              </div>
+              <div className="rounded-xl bg-accent/5 p-3">
+                <p className="text-xs text-muted">Revisiones guardadas</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums">
+                  {savedReviews}{" "}
+                  <span className="text-sm font-normal text-muted">/ {relevantPhotos.length}</span>
+                </p>
+              </div>
+            </div>
+            {aiSupported ? (
+              <p className="text-xs leading-5 text-muted">
+                {completed} de {photos.length} fotografías analizadas · {active} pendientes o en
+                proceso · {failed.length} fallidas
+              </p>
+            ) : null}
+            {aiSupported && photos.length > 0 ? (
               <progress
-                className="w-full"
-                value={completed}
-                max={photos.length}
                 aria-label="Fotografías analizadas"
+                className="h-2 w-full accent-accent"
+                max={photos.length}
+                value={completed}
               />
             ) : null}
             {canAnalyze && eligible.length > 0 ? (
@@ -228,8 +272,8 @@ export function InspectionEvidence({
             ) : null}
             {canAnalyze && failed.length > 0 ? (
               <Button
-                variant="secondary"
                 isDisabled={collective.isPending || retryBatch.isPending || failed.length > 100}
+                variant="secondary"
                 onPress={() => collective.mutate(failed.map((photo) => photo.id_evidencia))}
               >
                 Reintentar únicamente {failed.length} fallidas
@@ -262,8 +306,8 @@ export function InspectionEvidence({
                   ))}
                 {canAnalyze && batch.data.failed > 0 ? (
                   <Button
-                    variant="secondary"
                     isDisabled={retryBatch.isPending || collective.isPending}
+                    variant="secondary"
                     onPress={() => retryBatch.mutate()}
                   >
                     Reintentar fallidas de este conjunto
@@ -278,11 +322,11 @@ export function InspectionEvidence({
             ) : null}
           </div>
           <Tabs
-            variant="secondary"
             selectedKey={photoFilter}
+            variant="secondary"
             onSelectionChange={(key) => setPhotoFilter(String(key))}
           >
-            <Tabs.ListContainer>
+            <Tabs.ListContainer className="max-w-full">
               <Tabs.List aria-label="Filtrar evidencias">
                 {[
                   ["all", "Todas"],
@@ -297,11 +341,14 @@ export function InspectionEvidence({
               </Tabs.List>
             </Tabs.ListContainer>
           </Tabs>
-          <p className="text-xs text-muted">
-            «Por revisar» muestra revisiones sin guardar, pertinencia pendiente, análisis en curso o
-            detecciones sin decisión. La vigencia final de revisiones guardadas se comprueba en
-            Validación.
-          </p>
+          <details className="rounded-xl bg-default/40 p-3 text-xs leading-5 text-muted">
+            <summary className="cursor-pointer font-medium">¿Qué incluye «Por revisar»?</summary>
+            <p className="mt-2">
+              «Por revisar» muestra revisiones sin guardar, pertinencia pendiente, análisis en curso
+              o detecciones sin decisión. La vigencia final de revisiones guardadas se comprueba en
+              Validación.
+            </p>
+          </details>
           {shownPhotos.length ? (
             <ul className="space-y-2">
               {shownPhotos.map((photo) => (
@@ -310,8 +357,8 @@ export function InspectionEvidence({
                   className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 ${current?.id_evidencia === photo.id_evidencia ? "border-accent bg-accent/5" : "border-border"}`}
                 >
                   <Button
-                    type="button"
                     aria-pressed={current?.id_evidencia === photo.id_evidencia}
+                    type="button"
                     variant="secondary"
                     onPress={() => setSelectedPhoto(photo.id_evidencia)}
                   >
@@ -327,14 +374,18 @@ export function InspectionEvidence({
                           : "neutral"
                     }
                   >
-                    {photo.estado_ia?.replaceAll("_", " ") ?? "Sin análisis"}
+                    {!aiSupported &&
+                    !["COMPLETADO", "EN_COLA", "PROCESANDO"].includes(photo.estado_ia ?? "")
+                      ? "Revisión manual"
+                      : (photo.estado_ia?.replaceAll("_", " ") ?? "Sin análisis")}
                   </StatusBadge>
                   <span className="text-xs text-muted">
                     {photo.pertinencia === "INVALIDA"
                       ? "Descartada · Conservada en historial"
-                      : pendingDecisions(photo) +
-                        " detecciones sin decisión" +
-                        (photo.reviewed_at ? " · Revisión guardada" : " · Revisión sin guardar")}
+                      : (aiSupported
+                          ? pendingDecisions(photo) + " detecciones sin decisión · "
+                          : "") +
+                        (photo.reviewed_at ? "Revisión guardada" : "Pendiente de revisión")}
                   </span>
                   {photo.error_ia ? (
                     <p className="w-full text-sm" role="status">
@@ -358,13 +409,13 @@ export function InspectionEvidence({
             </ul>
           ) : (
             <EmptyState
-              title={
-                photos.length ? "No hay evidencias para este filtro" : "Sin evidencias registradas"
-              }
               description={
                 photos.length
                   ? "Selecciona Todas para consultar el historial completo de fotografías."
                   : "Las evidencias capturadas aparecerán en esta sección."
+              }
+              title={
+                photos.length ? "No hay evidencias para este filtro" : "Sin evidencias registradas"
               }
             />
           )}
@@ -373,17 +424,17 @@ export function InspectionEvidence({
             <>
               <EvidencePreview
                 key={current.id_evidencia}
-                id={current.id_evidencia}
-                fruit={current.id_fruto}
                 detections={current.resultado_ia?.detections ?? []}
+                fruit={current.id_fruto}
+                id={current.id_evidencia}
               />
               <EvidenceReview
                 key={"review-" + current.id_evidencia}
+                canAnalyze={canAnalyze}
+                canReview={canReview}
+                findings={findings}
                 inspectionId={id}
                 photo={current}
-                findings={findings}
-                canReview={canReview}
-                canAnalyze={canAnalyze}
               />
             </>
           ) : null}
@@ -428,11 +479,14 @@ function MultipleEvidenceUpload({
   const [automatic, setAutomatic] = useState(true);
   const [error, setError] = useState("");
   const busy = useRef(false);
+
   useEffect(() => {
     if (fruits.data)
       setOptions((previous) => {
         const merged = new Map(previous.map((item) => [item.id, item]));
+
         fruits.data.data.forEach((item) => merged.set(item.id, item));
+
         return [...merged.values()];
       });
   }, [fruits.data]);
@@ -441,21 +495,26 @@ function MultipleEvidenceUpload({
     if (busy.current || analysisPending) return;
     if (rows.length + files.length > 100) {
       setError("Prepara como máximo 100 fotografías por carga.");
+
       return;
     }
     const invalid = files.find(
       (file) => !evidenceTypes.includes(file.type) || !file.size || file.size > evidenceMaxBytes,
     );
+
     if (invalid) {
       setError(invalid.name + ": selecciona JPG, PNG o WebP de hasta 3 MB.");
+
       return;
     }
     const suggestions = fruits.data?.data ?? [];
+
     setRows((previous) => [
       ...previous,
       ...files.map((file, index): PreparedPhoto => {
         const stem = file.name.replace(/\.[^.]+$/, "").toLocaleLowerCase();
         const matched = options.find((item) => item.codigo?.toLocaleLowerCase() === stem);
+
         return {
           key: crypto.randomUUID(),
           file,
@@ -476,11 +535,13 @@ function MultipleEvidenceUpload({
       const snapshot = rows.filter((row) => !row.evidenceId);
       const uploaded: number[] = [];
       let cursor = 0;
+
       try {
         await Promise.all(
           Array.from({ length: Math.min(2, snapshot.length) }, async () => {
             for (;;) {
               const row = snapshot[cursor++];
+
               if (!row) break;
               setRows((current) =>
                 current.map((item) =>
@@ -489,9 +550,11 @@ function MultipleEvidenceUpload({
               );
               try {
                 const body = new FormData();
+
                 body.set("id_fruto", row.fruit);
                 body.set("foto", row.file);
                 const result = await uploadEvidence(id, body);
+
                 uploaded.push(result.data.id_evidencia);
                 onUploaded(result.data.id_evidencia);
                 setRows((current) =>
@@ -533,17 +596,20 @@ function MultipleEvidenceUpload({
   });
   const pending = rows.filter((row) => !row.evidenceId);
   const disabled = upload.isPending || analysisPending;
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (disabled || busy.current || !pending.length) return;
     if (!confirmed || pending.some((row) => !row.fruit)) {
       setError("Asocia cada fotografía y confirma los frutos antes de guardar.");
+
       return;
     }
     upload.mutate();
   }
+
   return (
-    <Form validationBehavior="native" className="grid gap-4" onSubmit={submit}>
+    <Form className="grid gap-4" validationBehavior="native" onSubmit={submit}>
       <EvidenceDropZone
         disabled={disabled}
         maxFiles={100}
@@ -553,13 +619,13 @@ function MultipleEvidenceUpload({
       {fruits.isPending ? <LoadingState label="Cargando frutos" /> : null}
       {fruits.isError ? (
         <ErrorState
-          title="No se pudieron cargar los frutos"
           error={fruits.error}
           retry={() => fruits.refetch()}
+          title="No se pudieron cargar los frutos"
         />
       ) : null}
       {fruits.data ? (
-        <PagePagination page={page} last={fruits.data.meta.last_page} onChange={setPage} />
+        <PagePagination last={fruits.data.meta.last_page} page={page} onChange={setPage} />
       ) : null}
       <div className="flex items-start gap-2 rounded-xl border border-border bg-surface-secondary/50 p-3 text-xs leading-5 text-muted">
         <FiInfo aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent" />
@@ -610,10 +676,10 @@ function MultipleEvidenceUpload({
               </div>
             </div>
             <Select
-              variant="secondary"
-              value={row.fruit || null}
-              placeholder="Selecciona un fruto"
               isDisabled={disabled || !!row.evidenceId}
+              placeholder="Selecciona un fruto"
+              value={row.fruit || null}
+              variant="secondary"
               onChange={(value) => {
                 setConfirmed(false);
                 setRows((current) =>
@@ -624,9 +690,9 @@ function MultipleEvidenceUpload({
               }}
             >
               <Label>Fruto asociado a {row.file.name}</Label>
-              <Select.Trigger className="min-h-11 w-full">
-                <Select.Value />
-                <Select.Indicator />
+              <Select.Trigger className="h-11 min-h-11 w-full min-w-0">
+                <Select.Value className="min-w-0 flex-1 truncate text-left" />
+                <Select.Indicator className="shrink-0" />
               </Select.Trigger>
               <Select.Popover>
                 <ListBox aria-label="Frutos de la muestra">
@@ -658,9 +724,9 @@ function MultipleEvidenceUpload({
               </span>
             </div>
             <Button
+              isDisabled={disabled}
               type="button"
               variant="secondary"
-              isDisabled={disabled}
               onPress={() => {
                 setRows((current) => current.filter((item) => item.key !== row.key));
                 setConfirmed(false);
@@ -678,7 +744,7 @@ function MultipleEvidenceUpload({
         </p>
       ) : null}
       {pending.length ? (
-        <Checkbox isSelected={confirmed} isDisabled={disabled} onChange={setConfirmed}>
+        <Checkbox isDisabled={disabled} isSelected={confirmed} onChange={setConfirmed}>
           <Checkbox.Content>
             <Checkbox.Control>
               <Checkbox.Indicator />
@@ -688,7 +754,7 @@ function MultipleEvidenceUpload({
         </Checkbox>
       ) : null}
       {canAnalyze ? (
-        <Checkbox isSelected={automatic} isDisabled={disabled} onChange={setAutomatic}>
+        <Checkbox isDisabled={disabled} isSelected={automatic} onChange={setAutomatic}>
           <Checkbox.Content>
             <Checkbox.Control>
               <Checkbox.Indicator />
@@ -698,9 +764,9 @@ function MultipleEvidenceUpload({
         </Checkbox>
       ) : null}
       <Button
+        isDisabled={disabled || !pending.length || !confirmed || pending.some((row) => !row.fruit)}
         type="submit"
         variant="primary"
-        isDisabled={disabled || !pending.length || !confirmed || pending.some((row) => !row.fruit)}
       >
         {upload.isPending
           ? "Guardando fotografías…"
@@ -715,14 +781,17 @@ function MultipleEvidenceUpload({
 
 function PreparedPreview({ file }: { file: File }) {
   const [url, setUrl] = useState<string>();
+
   useEffect(() => {
     const objectUrl = URL.createObjectURL(file);
+
     setUrl(objectUrl);
+
     return () => URL.revokeObjectURL(objectUrl);
   }, [file]);
-  // eslint-disable-next-line @next/next/no-img-element
+
   return url ? (
-    <img src={url} alt={"Vista previa de " + file.name} className="h-full w-full object-cover" />
+    <img alt={"Vista previa de " + file.name} className="h-full w-full object-cover" src={url} />
   ) : null;
 }
 
@@ -739,36 +808,49 @@ function EvidencePreview({
   const [loading, setLoading] = useState(true);
   const [dimensions, setDimensions] = useState<{ width: number; height: number }>();
   const [showRegions, setShowRegions] = useState(true);
+  const [showLabels, setShowLabels] = useState(true);
+
   if (failed)
     return (
       <ErrorState
-        title="No se pudo cargar la fotografía"
         error="La imagen no está disponible o tu sesión no permite consultarla."
         retry={() => {
           setLoading(true);
           setFailed(false);
         }}
+        title="No se pudo cargar la fotografía"
       />
     );
+
   return (
     <figure className="space-y-3">
       {detections.length ? (
-        <Checkbox isSelected={showRegions} onChange={setShowRegions}>
-          <Checkbox.Content>
-            <Checkbox.Control>
-              <Checkbox.Indicator />
-            </Checkbox.Control>
-            <Label>Mostrar regiones detectadas por IA</Label>
-          </Checkbox.Content>
-        </Checkbox>
+        <div className="flex flex-wrap gap-4">
+          <Checkbox isSelected={showRegions} onChange={setShowRegions}>
+            <Checkbox.Content>
+              <Checkbox.Control>
+                <Checkbox.Indicator />
+              </Checkbox.Control>
+              <Label>Mostrar regiones detectadas por IA</Label>
+            </Checkbox.Content>
+          </Checkbox>
+          <Checkbox isDisabled={!showRegions} isSelected={showLabels} onChange={setShowLabels}>
+            <Checkbox.Content>
+              <Checkbox.Control>
+                <Checkbox.Indicator />
+              </Checkbox.Control>
+              <Label>Mostrar nombre y confianza IA</Label>
+            </Checkbox.Content>
+          </Checkbox>
+        </div>
       ) : null}
       <div className="relative flex min-h-96 items-center justify-center overflow-hidden rounded-xl bg-surface-secondary">
         {loading ? (
           <div className="absolute inset-0">
             <LoadingState
-              variant="spinner"
-              label="Cargando fotografía"
               className="h-full border-0 bg-transparent"
+              label="Cargando fotografía"
+              variant="spinner"
             />
           </div>
         ) : null}
@@ -778,6 +860,10 @@ function EvidencePreview({
           alt={`Evidencia #${id} del fruto ${fruit}`}
           className="max-h-[36rem] w-full object-contain"
           src={`/api/agricultural/evidences/${id}/image`}
+          onError={() => {
+            setLoading(false);
+            setFailed(true);
+          }}
           onLoad={(event) => {
             setLoading(false);
             setDimensions({
@@ -785,52 +871,108 @@ function EvidencePreview({
               height: event.currentTarget.naturalHeight,
             });
           }}
-          onError={() => {
-            setLoading(false);
-            setFailed(true);
-          }}
         />
         {showRegions && dimensions && !loading ? (
           <svg
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 h-full w-full"
-            viewBox={`0 0 ${dimensions.width} ${dimensions.height}`}
             preserveAspectRatio="xMidYMid meet"
+            viewBox={`0 0 ${dimensions.width} ${dimensions.height}`}
           >
-            {detections.slice(0, 100).map((detection, index) => (
-              <g key={detection.id}>
-                <rect
-                  x={detection.box.x1}
-                  y={detection.box.y1}
-                  width={Math.max(0, detection.box.x2 - detection.box.x1)}
-                  height={Math.max(0, detection.box.y2 - detection.box.y1)}
-                  fill="none"
-                  stroke="var(--accent)"
-                  strokeWidth={Math.max(2, dimensions.width / 350)}
-                />
-                <text
-                  x={detection.box.x1 + 4}
-                  y={Math.max(dimensions.width / 40, detection.box.y1 + dimensions.width / 40)}
-                  fill="var(--accent)"
-                  stroke="var(--background)"
-                  strokeWidth={1}
-                  paintOrder="stroke"
-                  fontWeight="bold"
-                  fontSize={Math.max(14, dimensions.width / 40)}
-                >
-                  {index + 1}
-                </text>
-              </g>
-            ))}
+            {detections.slice(0, 100).map((detection, index) => {
+              const color = detectionColor(detection.class_name);
+              const font = dimensions.width / 52;
+              const padding = font * 0.45;
+              const name = detectionName(detection.class_name);
+              const shortName = name.length > 40 ? name.slice(0, 39) + "…" : name;
+              const title = showLabels ? `${index + 1}. ${shortName}` : String(index + 1);
+              const confidence = `Confianza IA: ${detectionConfidence(detection.confidence)}`;
+              const labelWidth = Math.min(
+                dimensions.width,
+                Math.max(title.length, showLabels ? confidence.length : 0) * font * 0.66 +
+                  padding * 2,
+              );
+              const labelHeight = font * (showLabels ? 3 : 1.8);
+              const labelX = Math.max(0, Math.min(detection.box.x1, dimensions.width - labelWidth));
+              const labelY = Math.max(
+                0,
+                Math.min(detection.box.y1 - labelHeight, dimensions.height - labelHeight),
+              );
+
+              return (
+                <g key={detection.id}>
+                  <title>{`${index + 1}. ${name}. Confianza IA: ${detectionConfidence(detection.confidence)}`}</title>
+                  <rect
+                    fill={color}
+                    fillOpacity={0.05}
+                    height={Math.max(0, detection.box.y2 - detection.box.y1)}
+                    stroke={color}
+                    strokeWidth={dimensions.width / 300}
+                    style={{ filter: "drop-shadow(0 0 1px white)" }}
+                    width={Math.max(0, detection.box.x2 - detection.box.x1)}
+                    x={detection.box.x1}
+                    y={detection.box.y1}
+                  />
+                  <rect
+                    fill={color}
+                    height={labelHeight}
+                    rx={font * 0.25}
+                    width={labelWidth}
+                    x={labelX}
+                    y={labelY}
+                  />
+                  <text
+                    fill="white"
+                    fontFamily="system-ui, sans-serif"
+                    fontSize={font}
+                    fontWeight="600"
+                    x={labelX + padding}
+                    y={labelY + font * 1.15}
+                  >
+                    {title}
+                  </text>
+                  {showLabels ? (
+                    <text
+                      fill="white"
+                      fontFamily="system-ui, sans-serif"
+                      fontSize={font * 0.9}
+                      x={labelX + padding}
+                      y={labelY + font * 2.35}
+                    >
+                      {confidence}
+                    </text>
+                  ) : null}
+                </g>
+              );
+            })}
           </svg>
         ) : null}
       </div>
+      {showRegions && detections.length ? (
+        <ul aria-label="Colores de las clases detectadas" className="flex min-w-0 flex-wrap gap-2">
+          {Array.from(new Set(detections.slice(0, 100).map((item) => item.class_name))).map(
+            (name) => (
+              <li
+                key={name}
+                className="flex min-w-0 items-center gap-2 rounded-lg border border-border px-2 py-1 text-xs"
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-3 shrink-0 rounded-sm"
+                  style={{ backgroundColor: detectionColor(name) }}
+                />
+                <span className="break-words [overflow-wrap:anywhere]">{detectionName(name)}</span>
+              </li>
+            ),
+          )}
+        </ul>
+      ) : null}
       <figcaption className="text-sm text-muted">
         Evidencia #{id} · Fruto #{fruit}
         {detections.length > 100
           ? " · Se muestran las primeras 100 regiones; todas las detecciones están disponibles en el listado de revisión."
           : detections.length
-            ? " · Los números corresponden al listado de detecciones."
+            ? " · El número identifica la detección en el listado. El color distingue la clase, no su gravedad ni su aprobación. El porcentaje expresa confianza de la IA."
             : ""}
       </figcaption>
     </figure>

@@ -1,7 +1,10 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useState } from "react";
+
+import { useId, useState } from "react";
+import { createPortal } from "react-dom";
+import { FiSave } from "react-icons/fi";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
@@ -17,8 +20,12 @@ import {
   Form,
 } from "@heroui/react";
 import { FormNotice } from "@agrocloud/ui";
+
 import { decisionSchema, requestPageSchema } from "../schema";
 import { submitAccessRequestDecision } from "../api";
+
+import { fieldErrorsFrom } from "@/lib/form-fields";
+import { useDrawerFooterTarget } from "@/components/creation-drawer";
 
 export function DecisionForm({
   id,
@@ -28,9 +35,12 @@ export function DecisionForm({
   onBusyChange?: (busy: boolean) => void;
 }) {
   const queryClient = useQueryClient();
+  const formId = useId();
+  const footer = useDrawerFooterTarget();
   const [decision, setDecision] = useState("EN_REVISION");
   const [manual, setManual] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const mutation = useMutation({
     mutationFn: (body: object) => submitAccessRequestDecision(id, body),
     onMutate: () => onBusyChange?.(true),
@@ -60,21 +70,34 @@ export function DecisionForm({
     setError(
       parsed.success ? "" : (parsed.error.issues[0]?.message ?? "Revisa los datos ingresados."),
     );
+    setFieldErrors(parsed.success ? {} : fieldErrorsFrom(parsed.error.issues));
     if (parsed.success) mutation.mutate(parsed.data);
   }
 
+  const saveButton = (
+    <Button form={formId} isDisabled={mutation.isPending} type="submit" variant="primary">
+      <FiSave aria-hidden="true" />
+      {mutation.isPending ? "Guardando…" : "Guardar decisión"}
+    </Button>
+  );
+
   return (
     <Form
+      className="mt-5 space-y-4 rounded-2xl border border-accent/20 bg-accent/5 p-5"
+      id={formId}
       validationBehavior="native"
-      className="mt-4 space-y-4 border-t border-border pt-4"
+      validationErrors={fieldErrors}
       onSubmit={submit}
     >
       <fieldset className="grid gap-3" disabled={mutation.isPending}>
         <legend className="mb-2 font-semibold">Registrar decisión</legend>
+        <p className="text-xs leading-5 text-muted">
+          Selecciona el resultado de la revisión y deja constancia del motivo.
+        </p>
         <Select
-          variant="secondary"
           isDisabled={mutation.isPending}
           value={decision}
+          variant="secondary"
           onChange={(value) => {
             if (typeof value === "string") setDecision(value);
           }}
@@ -102,7 +125,7 @@ export function DecisionForm({
         {decision === "APROBADA" ? (
           <>
             <p className="text-sm text-muted">
-              Identity verifica el RUC al aprobar. Si no confirma que esté activo y habido, debes
+              Al aprobar se verifica el RUC. Si no se confirma que esté activo y habido, debes
               justificar la revisión manual.
             </p>
             <Checkbox isDisabled={mutation.isPending} isSelected={manual} onChange={setManual}>
@@ -114,34 +137,44 @@ export function DecisionForm({
               </Checkbox.Content>
             </Checkbox>
             {manual ? (
-              <TextField variant="secondary" isDisabled={mutation.isPending} name="referencia">
+              <TextField
+                isDisabled={mutation.isPending}
+                isInvalid={Boolean(fieldErrors.referencia_verificacion)}
+                name="referencia"
+                variant="secondary"
+              >
                 <Label>Referencia de verificación (opcional)</Label>
                 <Input
-                  placeholder="Ingresa referencia de verificación (opcional)"
-                  variant="secondary"
                   maxLength={255}
+                  placeholder="Ej. Consulta SUNAT o documento revisado"
+                  variant="secondary"
                 />
                 <FieldError />
               </TextField>
             ) : null}
           </>
         ) : null}
-        <TextField variant="secondary" isRequired isDisabled={mutation.isPending} name="motivo">
+        <TextField
+          isRequired
+          isDisabled={mutation.isPending}
+          isInvalid={Boolean(fieldErrors.motivo)}
+          name="motivo"
+          variant="secondary"
+        >
           <Label>Motivo</Label>
           <TextArea
-            placeholder="Describe el motivo de esta acción"
-            variant="secondary"
+            className="min-h-28 w-full"
             maxLength={2000}
             minLength={decision === "APROBADA" && manual ? 20 : 1}
-            rows={3}
+            placeholder="Explica los criterios y las verificaciones que sustentan esta decisión"
+            rows={4}
+            variant="secondary"
           />
           <FieldError />
         </TextField>
       </fieldset>
       {error || mutation.error ? <FormNotice message={error || mutation.error?.message} /> : null}
-      <Button isDisabled={mutation.isPending} type="submit" variant="primary">
-        {mutation.isPending ? "Guardando…" : "Guardar decisión"}
-      </Button>
+      {footer ? createPortal(saveButton, footer) : saveButton}
     </Form>
   );
 }

@@ -2,6 +2,13 @@
 export function agriculturalErrorMessage(message: unknown): string | undefined {
   if (typeof message !== "string") return undefined;
   const messages: Record<string, string> = {
+    "Confirm the high workload.": "Confirma la carga de trabajo de esta muestra.",
+    "Sampling exceeds the procedure limit.":
+      "La muestra supera el máximo autorizado por el procedimiento.",
+    "A documented population is required.":
+      "Este procedimiento requiere indicar la población estimada y su fuente.",
+    "Invalid or undocumented population.":
+      "La población debe cubrir la muestra y contar con una fuente de estimación.",
     "No hay un modelo IA compatible con este producto. Continúa con la revisión manual justificada.":
       "Este producto no tiene un modelo IA compatible. Continúa con revisión manual justificada.",
     "Every evidence must belong to this inspection.":
@@ -48,5 +55,6 @@ export function agriculturalErrorMessage(message: unknown): string | undefined {
     "Unclosed high/critical incidents block release.":
       "Hay incidencias altas o críticas sin cerrar que impiden aprobar el lote.",
   };
+
   return messages[message];
 }

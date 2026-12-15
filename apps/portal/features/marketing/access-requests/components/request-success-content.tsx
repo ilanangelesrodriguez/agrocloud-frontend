@@ -3,15 +3,28 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { RequestSelection } from "../api";
-import { Button, Card, toast, Typography } from "@heroui/react";
-import { FiCheckCircle, FiCopy } from "react-icons/fi";
+import { Button, toast } from "@heroui/react";
+import {
+  FiCheckCircle,
+  FiCopy,
+  FiCheck,
+  FiArrowLeft,
+  FiArrowUpRight,
+  FiShield,
+  FiInfo,
+} from "react-icons/fi";
+import styles from "./request-success.module.css";
 
 type Props = { reference?: string };
 
 export function RequestSuccessContent({ reference }: Props) {
   const [selection, setSelection] = useState<RequestSelection | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [copying, setCopying] = useState(false);
 
   useEffect(() => {
+    setSelection(null);
+    setCopied(false);
     if (!reference) return;
     try {
       const raw = sessionStorage.getItem(`agrocloud:solicitud:${reference}`);
@@ -29,77 +42,126 @@ export function RequestSuccessContent({ reference }: Props) {
   }, [reference]);
 
   async function copyReference() {
-    if (!reference) return;
+    if (!reference || copying) return;
 
     try {
+      setCopying(true);
       await navigator.clipboard.writeText(reference);
+      setCopied(true);
       toast.success("Referencia copiada");
     } catch {
-      toast.danger("No fue posible copiar la referencia");
+      setCopied(false);
+      toast.danger("No fue posible copiar", {
+        description: "Puedes seleccionar la referencia y copiarla manualmente.",
+      });
+    } finally {
+      setCopying(false);
     }
   }
 
   return (
-    <section className="site-container flex min-h-[65vh] items-center justify-center py-20">
-      <Card className="site-card w-full max-w-xl">
-        <Card.Content className="p-8 text-center sm:p-12">
-          <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-700/20 dark:text-brand-400">
-            <FiCheckCircle aria-hidden="true" className="size-8" />
+    <section className={`site-container ${styles.page}`}>
+      <article className={styles.card}>
+        <header className={styles.header}>
+          <span className={styles.statusIcon}>
+            {reference ? (
+              <FiCheckCircle aria-hidden="true" className="size-7" />
+            ) : (
+              <FiInfo aria-hidden="true" className="size-7" />
+            )}
           </span>
-          <Typography.Heading className="mt-6 text-3xl font-semibold tracking-tight" level={1}>
-            {reference ? "Solicitud enviada para revisión" : "Recepción de solicitudes"}
-          </Typography.Heading>
-          <Typography.Paragraph className="mt-4 text-sm leading-8 text-muted">
-            Si recibiste una confirmación tras completar el formulario, tu solicitud fue registrada
-            y está pendiente de revisión. No es necesario enviarla repetidamente.
-          </Typography.Paragraph>
-          {reference ? (
-            <div className="mt-6 rounded-xl border border-border bg-surface-secondary p-4 text-left">
-              <p className="text-sm font-semibold">Siguientes pasos</p>
-              <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm leading-6 text-muted">
-                <li>El equipo revisará los datos de tu empresa.</li>
-                <li>Si se aprueba, recibirás una invitación para activar tu cuenta.</li>
-                <li>Podrás ingresar con Gratis o confirmar las condiciones de tu plan elegido.</li>
+          <div className="min-w-0">
+            <p className={styles.eyebrow}>Acceso empresarial</p>
+            <h1>{reference ? "Solicitud enviada para revisión" : "Recepción de solicitudes"}</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-muted">
+              Si recibiste una confirmación tras completar el formulario, tu solicitud fue
+              registrada y está pendiente de revisión. No es necesario enviarla repetidamente.
+            </p>
+          </div>
+        </header>
+        {reference ? (
+          <div className={styles.layout}>
+            <section className="min-w-0">
+              <h2>¿Qué sucede ahora?</h2>
+              <ol className={styles.steps}>
+                {[
+                  {
+                    title: "Revisamos tu empresa",
+                    text: "El equipo evaluará los datos que enviaste.",
+                  },
+                  {
+                    title: "Recibes una invitación",
+                    text: "Si se aprueba la solicitud, recibirás una invitación para activar tu cuenta.",
+                  },
+                  {
+                    title: "Activas y comienzas",
+                    text: "Podrás usar el acceso gratuito o confirmar las condiciones del plan elegido.",
+                  },
+                ].map(({ title, text }, index) => (
+                  <li key={title}>
+                    <span className={styles.stepNumber}>{index + 1}</span>
+                    <div>
+                      <h3>{title}</h3>
+                      <p className="mt-1 text-sm leading-6 text-muted">{text}</p>
+                    </div>
+                  </li>
+                ))}
               </ol>
-              {selection ? (
-                <p className="mt-3 text-sm">
-                  <span className="font-semibold">Modalidad solicitada:</span> {selection.name}
-                </p>
-              ) : null}
+            </section>
+            <aside className={styles.receipt} aria-label="Comprobante de recepción">
+              <h2>Referencia de recepción</h2>
               <p className="mt-2 text-xs leading-6 text-muted">
-                Aún no se ha realizado ningún cobro. Las ofertas pagadas se confirman al contratar,
-                según su precio y condiciones vigentes.
+                Guárdala para identificar tu solicitud.
               </p>
-            </div>
-          ) : null}
-          {reference ? (
-            <div className="mt-4 rounded-xl bg-surface-secondary p-4">
-              <Typography.Paragraph className="text-sm font-semibold">
-                Referencia de recepción
-              </Typography.Paragraph>
-              <Typography.Paragraph className="mt-1 break-all font-mono text-sm">
-                {reference}
-              </Typography.Paragraph>
+              <code className={styles.reference}>{reference}</code>
               <Button
-                className="mt-4"
+                className="mt-3 min-h-11 w-full rounded-xl text-sm"
                 size="sm"
                 variant="secondary"
+                isDisabled={copying}
+                isPending={copying}
                 onPress={() => void copyReference()}
               >
-                <FiCopy aria-hidden="true" className="size-4" />
-                Copiar referencia
+                {copied ? (
+                  <FiCheck aria-hidden="true" className="size-4" />
+                ) : (
+                  <FiCopy aria-hidden="true" className="size-4" />
+                )}
+                {copied ? "Referencia copiada" : "Copiar referencia"}
               </Button>
-            </div>
-          ) : null}
-          <Typography.Paragraph className="mt-3 text-xs leading-6 text-muted">
-            Esta referencia no permite consultar información privada ni verifica por sí sola el
-            estado de una solicitud. La revisión y activación se gestionan por separado.
-          </Typography.Paragraph>
-          <Link className="site-button site-button-primary mt-8" href="/">
+              {selection ? (
+                <div className="mt-4 border-t border-border pt-4">
+                  <p className="text-xs text-muted">Modalidad solicitada</p>
+                  <p className="mt-1 break-words text-sm font-medium text-foreground">
+                    {selection.name}
+                  </p>
+                </div>
+              ) : null}
+              <p className="mt-4 text-xs leading-6 text-muted">
+                La referencia identifica la recepción; no permite consultar información privada ni
+                confirma la aprobación.
+              </p>
+            </aside>
+          </div>
+        ) : null}
+        <div className={styles.note}>
+          <FiShield aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent" />
+          <p className="text-xs leading-6 text-muted">
+            Enviar la solicitud no genera cobros. Las ofertas de pago se confirman al contratar,
+            según su precio y condiciones vigentes.
+          </p>
+        </div>
+        <nav className={styles.actions} aria-label="Continuar explorando">
+          <Link className="site-button site-button-primary" href="/">
+            <FiArrowLeft aria-hidden="true" className="size-4" />
             Volver al inicio
           </Link>
-        </Card.Content>
-      </Card>
+          <Link className="site-button site-button-outline" href="/como-funciona">
+            Conocer el proceso
+            <FiArrowUpRight aria-hidden="true" className="size-4" />
+          </Link>
+        </nav>
+      </article>
     </section>
   );
 }

@@ -1,14 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Button, Card, toast } from "@heroui/react";
+import { Card } from "@heroui/react";
 import {
   FiArrowRight,
   FiBriefcase,
   FiClipboard,
   FiCreditCard,
   FiPlus,
-  FiRefreshCw,
   FiUsers,
 } from "react-icons/fi";
 import {
@@ -19,7 +18,8 @@ import {
   PageHeader,
   StatusBadge,
 } from "@agrocloud/ui";
-import { DashboardLink, dashboardLinkClass } from "@/features/dashboard/components/dashboard-link";
+
+import { dashboardLinkClass } from "@/features/dashboard/components/dashboard-link";
 import { useAccessRequests } from "@/features/admin/access-requests/hooks";
 import { RequestDetails } from "@/features/admin/access-requests/components/request-details";
 import { useCompaniesPage } from "@/features/admin/companies/hooks";
@@ -59,50 +59,36 @@ export function AdminDashboard() {
   const requests = useAccessRequests(1);
   const companies = useCompaniesPage(1);
   const offers = useOffers();
-  const refreshing = requests.isFetching || companies.isFetching || offers.isFetching;
   const review = (requests.data?.data ?? []).filter(
     (request) => !["APROBADA", "RECHAZADA"].includes(request.estado),
   );
   const published = (offers.data?.data ?? []).filter((offer) => offer.status === "PUBLISHED");
-  async function refresh() {
-    const results = await Promise.all([requests.refetch(), companies.refetch(), offers.refetch()]);
-    if (results.some((result) => result.isError))
-      toast.warning("Actualización incompleta", {
-        description: "Algunos datos no pudieron actualizarse. Puedes reintentar en cada sección.",
-      });
-    else toast.success("Panel actualizado");
-  }
+
   return (
-    <section className="min-w-0 space-y-8">
+    <section className="min-w-0 space-y-6">
       <PageHeader
-        title="Resumen de plataforma"
         description="Gestiona la incorporación de empresas, los accesos y las ofertas de AgroCloud."
-        actions={
-          <Button isDisabled={refreshing} variant="secondary" onPress={() => void refresh()}>
-            <FiRefreshCw
-              aria-hidden="true"
-              className={refreshing ? "animate-spin motion-reduce:animate-none" : ""}
-            />
-            {refreshing ? "Actualizando…" : "Actualizar"}
-          </Button>
-        }
+        title="Resumen de plataforma"
       />
       <Card className="rounded-2xl border border-accent/15 bg-accent/5 shadow-none">
-        <Card.Content className="flex flex-col justify-between gap-6 p-6 sm:p-8 lg:flex-row lg:items-center">
+        <Card.Content className="grid min-w-0 gap-5 p-5 sm:p-6 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wider text-accent">
               Administración global
             </p>
-            <h2 className="mt-3 text-2xl font-semibold tracking-tight">
-              Cada empresa empieza con un buen acceso.
+            <h2 className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">
+              Todo listo para gestionar tu plataforma.
             </h2>
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
-              Revisa solicitudes y prepara los accesos de los equipos. Desde aquí también puedes
-              mantener actualizado el catálogo comercial.
+            <p className="mt-2 max-w-xl text-sm leading-6 text-muted">
+              Prioriza las solicitudes de acceso y mantén al día los equipos y el catálogo
+              comercial.
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap gap-3">
-            <Link className={dashboardLinkClass} href="/admin/access-requests">
+          <div className="grid gap-2 sm:flex sm:flex-wrap">
+            <Link
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              href="/admin/access-requests"
+            >
               <FiClipboard aria-hidden="true" /> Revisar solicitudes
             </Link>
             <Link className={dashboardLinkClass} href="/admin/users/new">
@@ -111,40 +97,62 @@ export function AdminDashboard() {
           </div>
         </Card.Content>
       </Card>
-      <nav
-        aria-label="Módulos de administración"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        {modules.map((module) => (
-          <DashboardLink key={module.href} {...module} />
-        ))}
-      </nav>
       <div className="grid gap-4 sm:grid-cols-3">
         <MetricCard
-          title="Solicitudes por revisar"
-          value={requests.isPending ? "…" : requests.isError ? "—" : review.length}
           description={
             requests.isError ? "Consulta no disponible" : "En la primera página de solicitudes"
           }
           icon={<FiClipboard className="size-5" />}
+          title="Solicitudes por revisar"
+          value={requests.isPending ? "…" : requests.isError ? "—" : review.length}
         />
         <MetricCard
-          title="Empresas consultadas"
-          value={
-            companies.isPending ? "…" : companies.isError ? "—" : (companies.data?.data.length ?? 0)
-          }
           description={
             companies.isError ? "Consulta no disponible" : "En la primera página de empresas"
           }
           icon={<FiBriefcase className="size-5" />}
+          title="Empresas consultadas"
+          value={
+            companies.isPending ? "…" : companies.isError ? "—" : (companies.data?.data.length ?? 0)
+          }
         />
         <MetricCard
-          title="Ofertas publicadas"
-          value={offers.isPending ? "…" : offers.isError ? "—" : published.length}
           description={offers.isError ? "Consulta no disponible" : "En el catálogo consultado"}
           icon={<FiCreditCard className="size-5" />}
+          title="Ofertas publicadas"
+          value={offers.isPending ? "…" : offers.isError ? "—" : published.length}
         />
       </div>
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">Accesos rápidos</h2>
+          <span className="text-xs text-muted">Administración de plataforma</span>
+        </div>
+        <nav
+          aria-label="Módulos de administración"
+          className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4"
+        >
+          {modules.map(({ href, title, description, icon: Icon }) => (
+            <Link
+              key={href}
+              className="group flex min-w-0 items-start gap-3 rounded-2xl border border-border bg-surface p-4 transition-colors hover:border-accent/30 hover:bg-accent/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              href={href}
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/5 text-accent">
+                <Icon aria-hidden="true" className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-sm font-semibold">{title}</h3>
+                <p className="mt-1 text-xs leading-5 text-muted">{description}</p>
+              </div>
+              <FiArrowRight
+                aria-hidden="true"
+                className="mt-1 size-4 shrink-0 text-muted group-hover:text-accent"
+              />
+            </Link>
+          ))}
+        </nav>
+      </section>
       <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <section className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -170,17 +178,17 @@ export function AdminDashboard() {
             </div>
           ) : (
             <EmptyState
-              title="Sin solicitudes por revisar en esta vista"
-              description={
-                requests.data.last_page > 1
-                  ? "Consulta las siguientes páginas en el módulo de solicitudes."
-                  : "Las nuevas solicitudes empresariales aparecerán aquí."
-              }
               action={
                 <Link className={dashboardLinkClass} href="/admin/access-requests">
                   <FiClipboard aria-hidden="true" /> Abrir solicitudes
                 </Link>
               }
+              description={
+                requests.data.last_page > 1
+                  ? "Consulta las siguientes páginas en el módulo de solicitudes."
+                  : "Las nuevas solicitudes empresariales aparecerán aquí."
+              }
+              title="Sin solicitudes por revisar en esta vista"
             />
           )}
         </section>

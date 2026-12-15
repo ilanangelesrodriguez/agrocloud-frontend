@@ -1,11 +1,13 @@
 "use client";
-import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button, TextField, Label, Input, FieldError, Form } from "@heroui/react";
 import { FormNotice } from "@agrocloud/ui";
-import { bffRequest } from "@/lib/api/bff-client";
+
 import { catalogUpdated } from "../schema";
+
+import { bffRequest } from "@/lib/api/bff-client";
+import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
 export function CatalogRename({ id, name }: { id: number; name: string }) {
   const [open, setOpen] = useState(false);
   const cache = useQueryClient();
@@ -27,27 +29,37 @@ export function CatalogRename({ id, name }: { id: number; name: string }) {
     },
     retry: false,
   });
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (save.isPending) return;
     const nombre = String(new FormData(event.currentTarget).get("nombre") ?? "").trim();
+
     if (nombre) save.mutate(nombre);
   }
+
   return open ? (
     <Form
+      className="flex flex-wrap items-center gap-2"
       validationBehavior="native"
       onSubmit={submit}
-      className="flex flex-wrap items-center gap-2"
     >
-      <TextField variant="secondary" name="nombre" isRequired isDisabled={save.isPending}>
+      <TextField
+        isRequired
+        className="min-w-0"
+        defaultValue={name}
+        isDisabled={save.isPending}
+        name="nombre"
+        variant="secondary"
+      >
         <Label>Nombre</Label>
-        <Input placeholder="Ej. María" variant="secondary" defaultValue={name} maxLength={150} />
+        <Input maxLength={150} placeholder="Nombre del valor" variant="secondary" />
         <FieldError />
       </TextField>
-      <Button type="submit" isPending={save.isPending}>
+      <Button isPending={save.isPending} type="submit">
         Guardar
       </Button>
-      <Button isDisabled={save.isPending} onPress={() => setOpen(false)}>
+      <Button isDisabled={save.isPending} type="button" onPress={() => setOpen(false)}>
         Cancelar
       </Button>
       {save.isError ? <FormNotice message={save.error.message} /> : null}

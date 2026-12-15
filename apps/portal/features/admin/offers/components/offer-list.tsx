@@ -1,24 +1,30 @@
 "use client";
 
-import { FiPackage, FiPlus } from "react-icons/fi";
+import type { Offer } from "../schema";
 
+import { FiPackage, FiPlus, FiCopy, FiArrowUpRight } from "react-icons/fi";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@heroui/react";
-import { AdminFilterBar, matchesSearch } from "@/features/admin/components/admin-filter-bar";
-import { CatalogSelect } from "@/features/company/agricultural/components/catalog-select";
-import { CreationDrawer } from "@/components/creation-drawer";
-import { OfferForm } from "./offer-form";
+import { Button, Tooltip } from "@heroui/react";
 import { EmptyState, LoadingState, PageHeader, StatusBadge, ErrorState } from "@agrocloud/ui";
+
 import { useOffers } from "../hooks";
 import { stateLabels, kindLabels, linkClass, offerTone } from "../labels";
 import { money } from "../schema";
+
+import { OfferForm } from "./offer-form";
+
+import { CreationDrawer } from "@/components/creation-drawer";
+import { CatalogSelect } from "@/features/company/agricultural/components/catalog-select";
+import { AdminFilterBar, matchesSearch } from "@/features/admin/components/admin-filter-bar";
 
 export function OfferList({ initialCreate = false }: { initialCreate?: boolean }) {
   const router = useRouter();
   const [creating, setCreating] = useState(initialCreate);
   const [saving, setSaving] = useState(false);
+  const [source, setSource] = useState<Offer>();
+
   function setOpen(open: boolean) {
     setCreating(open);
     if (!open && initialCreate) router.replace("/admin/plans");
@@ -37,47 +43,58 @@ export function OfferList({ initialCreate = false }: { initialCreate?: boolean }
   return (
     <section className="space-y-4">
       <PageHeader
-        title="Ofertas comerciales"
-        description="Administra planes, vigencias y complementos disponibles."
         actions={
           <CreationDrawer
-            open={creating}
-            onOpenChange={setOpen}
             busy={saving}
-            title="Crear oferta"
             description="Define el precio, las condiciones y la vigencia. La oferta se guardará como borrador."
+            open={creating}
+            title="Crear oferta"
             trigger={
-              <Button variant="primary" onPress={() => setOpen(true)}>
+              <Button
+                variant="primary"
+                onPress={() => {
+                  setSource(undefined);
+                  setOpen(true);
+                }}
+              >
                 <FiPlus aria-hidden="true" /> Nueva oferta
               </Button>
             }
+            onOpenChange={setOpen}
           >
-            <OfferForm onSaved={() => setOpen(false)} onBusyChange={setSaving} />
+            <OfferForm
+              key={source?.key ?? "new"}
+              initialOffer={source}
+              onBusyChange={setSaving}
+              onSaved={() => setOpen(false)}
+            />
           </CreationDrawer>
         }
+        description="Administra planes, vigencias y complementos disponibles."
+        title="Ofertas comerciales"
       />
       <AdminFilterBar
-        search={search}
-        onSearch={setSearch}
-        status={status}
-        onStatus={setStatus}
-        scope="all"
-        onClear={() => setKind("")}
         placeholder="Nombre o código de oferta"
+        scope="all"
+        search={search}
         states={[
           { id: "all", label: "Todas" },
           { id: "DRAFT", label: "Borradores" },
           { id: "PUBLISHED", label: "Publicadas" },
           { id: "ARCHIVED", label: "Archivadas" },
         ]}
+        status={status}
+        onClear={() => setKind("")}
+        onSearch={setSearch}
+        onStatus={setStatus}
       >
         <CatalogSelect
-          label="Tipo de oferta"
-          value={kind}
-          onChange={setKind}
           optional
           emptyLabel="Todos los tipos"
           items={Object.entries(kindLabels).map(([id, name]) => ({ id, name }))}
+          label="Tipo de oferta"
+          value={kind}
+          onChange={setKind}
         />
       </AdminFilterBar>
       <p className="text-xs text-muted">
@@ -94,42 +111,43 @@ export function OfferList({ initialCreate = false }: { initialCreate?: boolean }
           }}
         />
       ) : rows.length ? (
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid items-stretch gap-5 md:grid-cols-2 2xl:grid-cols-3">
           {rows.map((offer) => (
             <li
               key={offer.key}
-              className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-6 shadow-sm transition-shadow hover:shadow-md"
+              className="group flex min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border border-border bg-surface p-5 shadow-sm transition-shadow hover:shadow-md sm:p-6"
             >
-              <Link
-                className={`${linkClass} text-lg font-semibold`}
-                href={"/admin/plans/" + offer.key}
-              >
-                <span className="inline-flex items-center gap-2">
-                  <FiPackage aria-hidden="true" className="shrink-0 text-accent" />
-                  {offer.terms.name}
+              <div className="flex items-center justify-between gap-3">
+                <span className="grid size-11 place-items-center rounded-xl border border-accent/10 bg-accent/5 text-accent">
+                  <FiPackage aria-hidden="true" className="size-5" />
                 </span>
-              </Link>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <StatusBadge tone={offerTone(offer.status)}>
+                <StatusBadge className="whitespace-nowrap" tone={offerTone(offer.status)}>
                   {stateLabels[offer.status]}
                 </StatusBadge>
-                <span className="text-xs text-muted">{kindLabels[offer.terms.kind]}</span>
               </div>
-              <p className="text-3xl font-semibold tabular-nums">
+              <Link
+                className={`${linkClass} break-words text-xl font-semibold tracking-tight`}
+                href={"/admin/plans/" + offer.key}
+              >
+                <span className="block min-w-0 break-words">{offer.terms.name}</span>
+              </Link>
+              <p className="-mt-2 text-xs text-muted">
+                {kindLabels[offer.terms.kind]} · Versión {offer.version}
+              </p>
+              <p className="flex flex-wrap items-baseline gap-2 text-3xl font-semibold tracking-tight tabular-nums">
                 {money.format(offer.terms.amount_cents / 100)}
                 {offer.terms.duration_days ? (
-                  <span className="ml-2 text-sm font-normal text-muted">
+                  <span className="text-xs font-normal tracking-normal text-muted">
                     por {offer.terms.duration_days} días
                   </span>
                 ) : null}
               </p>
-              <p className="text-xs text-muted">
-                Versión {offer.version}
-                {offer.terms.duration_days
-                  ? " · Vigencia del plan: " + offer.terms.duration_days + " días"
-                  : ""}
-              </p>
-              <p className="text-xs text-muted">
+              {offer.terms.description ? (
+                <p className="line-clamp-2 break-words text-sm leading-6 text-muted">
+                  {offer.terms.description}
+                </p>
+              ) : null}
+              <p className="rounded-xl bg-accent/5 px-3 py-2 text-xs leading-5 text-muted">
                 {offer.status === "PUBLISHED"
                   ? offer.terms.public
                     ? "Visible en la web cuando esté vigente"
@@ -141,17 +159,22 @@ export function OfferList({ initialCreate = false }: { initialCreate?: boolean }
                       : "Retirada de nuevas compras"}
               </p>
               {offer.terms.limits ? (
-                <dl className="space-y-2 border-t border-border pt-3 text-sm">
+                <dl className="grid grid-cols-3 gap-2 border-t border-border pt-4 text-sm">
                   {Object.entries(offer.terms.limits).map(([key, value]) => (
-                    <div key={key} className="flex justify-between gap-3">
-                      <dt className="text-muted">
+                    <div
+                      key={key}
+                      className="min-w-0 space-y-1 rounded-lg bg-background p-2 text-center"
+                    >
+                      <dt className="text-[11px] text-muted">
                         {
                           { usuarios: "Usuarios", lotes: "Lotes", analisis_ia: "Análisis IA" }[
                             key as "usuarios" | "lotes" | "analisis_ia"
                           ]
                         }
                       </dt>
-                      <dd className="font-medium tabular-nums">{value}</dd>
+                      <dd className="break-words text-xl font-semibold tabular-nums">
+                        {value.toLocaleString("es-PE")}
+                      </dd>
                     </div>
                   ))}
                 </dl>
@@ -160,19 +183,42 @@ export function OfferList({ initialCreate = false }: { initialCreate?: boolean }
                   Cantidad del complemento: {offer.terms.quantity}
                 </p>
               ) : null}
-              <Link
-                className="mt-auto inline-flex min-h-10 items-center justify-center rounded-xl border border-border px-3 text-sm font-medium text-accent"
-                href={"/admin/plans/" + offer.key}
-              >
-                {offer.status === "ARCHIVED" ? "Consultar oferta archivada" : "Ver oferta"}
-              </Link>
+              <div className="mt-auto flex items-center gap-2 border-t border-border pt-4">
+                <Link
+                  className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-accent/10 px-3 text-sm font-semibold text-accent transition-colors hover:bg-accent/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  href={"/admin/plans/" + offer.key}
+                >
+                  {offer.status === "ARCHIVED" ? "Consultar oferta archivada" : "Ver oferta"}
+                  <FiArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+                </Link>
+                <Tooltip delay={300}>
+                  <Tooltip.Trigger>
+                    <Button
+                      isIconOnly
+                      aria-label={`Duplicar ${offer.terms.name}`}
+                      className="size-11 shrink-0 rounded-xl"
+                      variant="secondary"
+                      onPress={() => {
+                        setSource(offer);
+                        setOpen(true);
+                      }}
+                    >
+                      <FiCopy aria-hidden="true" />
+                    </Button>
+                  </Tooltip.Trigger>
+                  <Tooltip.Content>
+                    <Tooltip.Arrow />
+                    Duplicar oferta
+                  </Tooltip.Content>
+                </Tooltip>
+              </div>
             </li>
           ))}
         </ul>
       ) : (
         <EmptyState
-          title="Sin ofertas para esta vista"
           description="Cambia los filtros o crea un borrador si todavía no hay ofertas."
+          title="Sin ofertas para esta vista"
         />
       )}
     </section>

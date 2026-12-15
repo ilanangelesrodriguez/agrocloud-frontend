@@ -11,6 +11,7 @@ import {
   FiPackage,
   FiUsers,
 } from "react-icons/fi";
+import styles from "./plans.module.css";
 
 type Limits = { usuarios: number; lotes: number; analisis_ia: number };
 
@@ -66,7 +67,7 @@ export function PlanCard({
   return (
     <Card
       className={
-        "site-card group relative h-full overflow-hidden rounded-3xl border p-0 transition-[border-color,box-shadow,transform] duration-200 ease-out motion-reduce:transform-none motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-md " +
+        `${styles.planCard} site-card relative h-full overflow-hidden border p-0 ` +
         (highlighted
           ? "border-brand-600/35 bg-surface shadow-md shadow-brand-700/10 hover:border-brand-600/55"
           : "border-border bg-surface shadow-sm shadow-brand-700/5 hover:border-brand-600/35")
@@ -78,7 +79,7 @@ export function PlanCard({
           className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-700 via-[#B7F5A2] to-brand-600"
         />
       ) : null}
-      <Card.Content className="flex h-full flex-col p-5 sm:p-7">
+      <Card.Content className="flex h-full flex-col p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <Chip color={highlighted ? "accent" : "default"} size="sm" variant="soft">
             {tag}
@@ -94,7 +95,7 @@ export function PlanCard({
           >
             {title}
           </Typography.Heading>
-          <Typography.Paragraph className="mt-2 min-h-14 text-sm leading-6 text-muted">
+          <Typography.Paragraph className="mt-2 text-sm leading-7 text-muted">
             {description}
           </Typography.Paragraph>
         </div>
@@ -102,9 +103,7 @@ export function PlanCard({
           <p className="text-xs font-medium text-muted">
             {kind === "free" ? "Precio de acceso" : "Precio de la oferta"}
           </p>
-          <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums text-brand-700 sm:text-4xl dark:text-brand-400">
-            {price}
-          </p>
+          <p className={styles.price}>{price}</p>
           <p className="mt-1 text-xs leading-5 text-muted">
             {kind === "free"
               ? "Sin pago por activar el acceso gratuito"
@@ -113,7 +112,7 @@ export function PlanCard({
         </div>
         <div className="mt-6">
           <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">Incluye</p>
-          <dl className="grid grid-cols-2 gap-2.5">
+          <dl className={styles.metrics}>
             {metrics.map(({ icon: MetricIcon, label, value }) => (
               <div
                 key={label}
@@ -123,7 +122,7 @@ export function PlanCard({
                   <MetricIcon aria-hidden="true" className="size-3.5 shrink-0 text-accent" />
                   {label}
                 </dt>
-                <dd className="mt-1.5 break-words text-base font-semibold tabular-nums text-foreground">
+                <dd className="mt-1.5 break-words text-sm font-semibold tabular-nums leading-6 text-foreground">
                   {value}
                 </dd>
               </div>

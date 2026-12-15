@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
 import { Card, Fieldset, Typography } from "@heroui/react";
+import { FiBriefcase, FiUser, FiFileText } from "react-icons/fi";
+import styles from "./access-request.module.css";
 
 type Props = {
   step: string;
@@ -10,20 +12,26 @@ type Props = {
 };
 
 export function FormSection({ step, title, description, children }: Props) {
+  const Icon = step.startsWith("01") ? FiBriefcase : step.startsWith("02") ? FiUser : FiFileText;
   return (
-    <Card className="site-card">
-      <Card.Header className="space-y-1.5 px-5 pt-5 sm:px-7 sm:pt-7">
-        <Typography.Paragraph className="font-mono font-semibold text-accent" size="xs">
-          {step}
-        </Typography.Paragraph>
-        <Typography.Heading className="text-xl" level={2}>
-          {title}
-        </Typography.Heading>
-        <Typography.Paragraph color="muted" size="sm">
-          {description}
-        </Typography.Paragraph>
+    <Card className={styles.formCard}>
+      <Card.Header className={styles.sectionHeader}>
+        <span className={styles.sectionIcon}>
+          <Icon aria-hidden="true" className="size-5" />
+        </span>
+        <div className="min-w-0 space-y-2">
+          <Typography.Paragraph className="font-medium text-accent" size="xs">
+            {step}
+          </Typography.Paragraph>
+          <Typography.Heading className="text-xl" level={2}>
+            {title}
+          </Typography.Heading>
+          <Typography.Paragraph color="muted" size="sm">
+            {description}
+          </Typography.Paragraph>
+        </div>
       </Card.Header>
-      <Card.Content className="p-5 sm:p-7">
+      <Card.Content className={styles.sectionContent}>
         <Fieldset className="site-form-fieldset">
           <Fieldset.Legend className="sr-only">{title}</Fieldset.Legend>
           <Fieldset.Group>{children}</Fieldset.Group>

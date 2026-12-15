@@ -73,39 +73,39 @@ export function SubscriptionOffers({ selectedOfferKey }: { selectedOfferKey?: st
     : availableOffers;
 
   return (
-    <section className="space-y-4">
+    <section className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">Ofertas y órdenes</h2>
         <Link
+          className="inline-flex min-h-10 max-w-full items-center rounded-xl border border-border px-4 py-2 text-sm font-medium text-accent hover:bg-default"
           href="/dashboard"
-          className="inline-flex min-h-10 items-center rounded-xl border border-border px-4 text-sm font-medium text-accent hover:bg-default"
         >
-          Ahora no, continuar con mi acceso actual
+          Volver al panel
         </Link>
       </div>
       <p className="text-sm text-muted">
-        Confirma la oferta vigente antes de crear una orden. El checkout actual funciona en el
-        entorno de prueba de Culqi.
+        Revisa el precio y los cupos, confirma la oferta y continúa al pago. Los pagos se procesan
+        en el entorno de prueba de Culqi.
       </p>
       {!canView ? (
         <InlineNotice
-          title="Acceso a suscripciones"
           description="Tu cuenta necesita permiso para ver las suscripciones de la empresa."
           status="warning"
+          title="Acceso a suscripciones"
         />
       ) : null}
       {preferredOfferKey && offers.isSuccess && !selectedOffer && !pending ? (
         <InlineNotice
-          title="El plan seleccionado no está disponible"
           description="Consulta las ofertas que tu empresa puede contratar actualmente."
           status="warning"
+          title="El plan seleccionado no está disponible"
         />
       ) : null}
       {canOrder && !paymentConfigured ? (
         <InlineNotice
-          title="Pago no disponible"
           description="El servicio de pago no está disponible en este momento."
           status="warning"
+          title="Pago no disponible"
         />
       ) : null}
       {order.error ? <FormNotice message={order.error.message} /> : null}
@@ -150,19 +150,22 @@ export function SubscriptionOffers({ selectedOfferKey }: { selectedOfferKey?: st
           {visibleOffers.map((offer) => (
             <li
               key={offer.key}
-              className="space-y-2 rounded-card border border-border bg-surface p-4"
+              className="grid min-w-0 content-start gap-3 rounded-2xl border border-border bg-surface p-5 [overflow-wrap:anywhere]"
             >
               {offer === selectedOffer ? (
                 <p className="text-sm text-accent">Plan seleccionado</p>
               ) : null}
               <h3 className="font-semibold">{offer.name ?? offer.plan ?? labels[offer.kind]}</h3>
-              <p>
-                {labels[offer.kind]} · {money.format(offer.amount_cents / 100)}
+              <p className="text-xs font-medium text-accent">{labels[offer.kind]}</p>
+              <p className="text-3xl font-semibold tracking-tight">
+                {money.format(offer.amount_cents / 100)}
               </p>
-              {offer.description ? <p>{offer.description}</p> : null}
+              {offer.description ? (
+                <p className="text-sm leading-6 text-muted">{offer.description}</p>
+              ) : null}
               {offer.duration_days ? <p>Duración: {offer.duration_days} días</p> : null}
               {offer.limits ? (
-                <p>
+                <p className="border-t border-border pt-3 text-sm leading-6">
                   {offer.limits.usuarios} usuarios · {offer.limits.lotes} lotes ·{" "}
                   {offer.limits.analisis_ia} análisis IA
                 </p>
@@ -182,8 +185,8 @@ export function SubscriptionOffers({ selectedOfferKey }: { selectedOfferKey?: st
         </ul>
       ) : (
         <EmptyState
-          title="Sin ofertas aplicables"
           description="No hay ofertas disponibles para tu suscripción en este momento."
+          title="Sin ofertas aplicables"
         />
       )}
       <AlertDialog
@@ -232,11 +235,12 @@ export function SubscriptionOffers({ selectedOfferKey }: { selectedOfferKey?: st
                   Volver
                 </Button>
                 <Button
-                  variant="primary"
                   isDisabled={!confirmedOffer || order.isPending || !checkoutReady}
+                  variant="primary"
                   onPress={() => {
                     if (confirmedOffer && !order.isPending) {
                       const key = confirmedOffer.key;
+
                       setConfirmKey(null);
                       order.mutate(key);
                     }

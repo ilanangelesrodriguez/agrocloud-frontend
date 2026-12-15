@@ -1,0 +1,106 @@
+/* Reglas móviles comunes, limitadas al sitio público. */
+@media (max-width: 767px) {
+  .marketing-site {
+    --mobile-card-radius: 1rem;
+    overflow-wrap: break-word;
+  }
+
+  .marketing-site .site-container {
+    width: calc(100% - 2rem);
+  }
+
+  .marketing-site main h1 {
+    max-width: 100%;
+    font-size: clamp(1.75rem, 1.25rem + 2vw, 2rem);
+    font-weight: 600;
+    line-height: 1.18;
+    letter-spacing: -0.03em;
+    text-wrap: pretty;
+  }
+
+  .marketing-site main h2 {
+    font-size: clamp(1.25rem, 1rem + 1vw, 1.5rem);
+    font-weight: 600;
+    line-height: 1.28;
+    letter-spacing: -0.02em;
+    text-wrap: pretty;
+  }
+
+  .marketing-site main h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+  }
+
+  .marketing-site main p.text-base,
+  .marketing-site main p.text-lg {
+    font-size: 0.9375rem;
+    line-height: 1.65;
+  }
+
+  .marketing-site main p.text-sm {
+    font-size: 0.875rem;
+    line-height: 1.65;
+  }
+
+  .marketing-site main p.text-xs {
+    line-height: 1.6;
+  }
+
+  .marketing-site .site-section,
+  .marketing-site .landing-section {
+    padding-block: 1.75rem;
+  }
+
+  .marketing-site .site-hero-grid > .site-container {
+    padding-block: 1.5rem;
+  }
+
+  .marketing-site main .site-card {
+    border-radius: var(--mobile-card-radius);
+    box-shadow: none;
+  }
+
+  .marketing-site .site-button {
+    min-height: 2.875rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .marketing-site .site-text-link {
+    min-height: 2.75rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  .marketing-site main input:not([type="checkbox"]):not([type="hidden"]),
+  .marketing-site main textarea,
+  .marketing-site main select,
+  .marketing-site main [role="combobox"] {
+    font-size: 1rem;
+  }
+
+  .marketing-site main input:not([type="checkbox"]):not([type="hidden"]),
+  .marketing-site main select,
+  .marketing-site main [role="combobox"] {
+    min-height: 2.875rem;
+  }
+
+  .marketing-site main [id] {
+    scroll-margin-top: 5rem;
+  }
+
+  .marketing-site .marketing-atmosphere__orb,
+  .marketing-site .marketing-atmosphere__ring {
+    display: none;
+  }
+
+  .marketing-site .marketing-atmosphere__dots {
+    animation: none;
+    opacity: 0.06;
+  }
+}

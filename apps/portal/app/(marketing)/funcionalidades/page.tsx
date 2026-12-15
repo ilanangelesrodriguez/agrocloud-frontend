@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import {
   FiArchive,
@@ -10,16 +11,15 @@ import {
   FiTruck,
   FiUsers,
   FiFileText,
+  FiArrowRight,
+  FiArrowUpRight,
 } from "react-icons/fi";
 
 import { Reveal } from "@/components/marketing/reveal";
 
-import {
-  CallToAction,
-  FeatureCard,
-  PageHero,
-  SectionIntro,
-} from "@/components/marketing/marketing";
+import { MarketingBackdrop } from "@/components/marketing/marketing/marketing-backdrop";
+import { AccessCta } from "./access-cta";
+import styles from "./functionalities.module.css";
 
 export const metadata: Metadata = {
   title: "Funcionalidades",
@@ -98,16 +98,71 @@ const items = [
 
 export default function FunctionalitiesPage() {
   return (
-    <>
-      <PageHero
-        description="AgroCloud reúne los registros necesarios para seguir un lote desde su origen hasta la decisión final de calidad."
-        eyebrow="Funcionalidades"
-        title="Toda tu operación agrícola, conectada"
-      />
-      <section className="site-section site-section-first">
+    <div className={styles.page}>
+      <section className={styles.hero}>
+        <MarketingBackdrop />
+        <div className={`site-container ${styles.heroLayout}`}>
+          <div className="min-w-0 space-y-5">
+            <p className={styles.eyebrow}>Funcionalidades de AgroCloud</p>
+            <h1>
+              Toda tu operación agrícola.
+              <br />
+              <span className="text-accent">Conectada, de origen a decisión.</span>
+            </h1>
+            <p className={styles.description}>
+              Reúne los registros de cada lote, vincula sus evidencias y conserva las decisiones de
+              calidad en un mismo flujo.
+            </p>
+            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap">
+              <Link className="site-button site-button-primary" href="#modulos">
+                Explorar módulos
+                <FiArrowRight aria-hidden="true" className="size-4" />
+              </Link>
+              <Link className="site-button site-button-outline" href="/como-funciona">
+                Conocer el proceso
+                <FiArrowUpRight aria-hidden="true" className="size-4" />
+              </Link>
+            </div>
+          </div>
+          <div className={styles.summary}>
+            <p className={styles.eyebrow}>Un mismo expediente</p>
+            <h2>Cada registro conserva su contexto.</h2>
+            <ol className="mt-5 space-y-4">
+              {[
+                {
+                  Icon: FiArchive,
+                  title: "Origen y operación",
+                  text: "Productores, lotes y recepciones.",
+                },
+                {
+                  Icon: FiCamera,
+                  title: "Evidencia y revisión",
+                  text: "Muestras, inspecciones y hallazgos.",
+                },
+                {
+                  Icon: FiCheckCircle,
+                  title: "Decisión y seguimiento",
+                  text: "Dictámenes e historial del lote.",
+                },
+              ].map(({ Icon, title, text }) => (
+                <li key={title} className="flex items-start gap-3">
+                  <span className={styles.icon}>
+                    <Icon aria-hidden="true" className="size-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <h3>{title}</h3>
+                    <p className="mt-1 text-xs leading-6 text-muted">{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </section>
+      <section className={styles.content}>
         <div className="site-container space-y-9">
           <Reveal viewport>
-            <div className="grid gap-4 rounded-2xl border border-brand-600/15 bg-gradient-to-r from-brand-50/70 via-surface to-surface p-5 shadow-sm shadow-brand-700/5 sm:grid-cols-3 sm:p-6 dark:from-brand-700/15">
+            <div className={styles.benefits}>
               {[
                 {
                   title: "Información conectada",
@@ -126,23 +181,28 @@ export default function FunctionalitiesPage() {
                 },
               ].map(({ title, text, Icon }) => (
                 <div key={title} className="flex items-start gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-600/10 text-accent">
+                  <span className={styles.icon}>
                     <Icon aria-hidden="true" className="size-5" />
                   </span>
                   <div>
                     <p className="text-sm font-semibold text-foreground">{title}</p>
-                    <p className="mt-1 text-xs leading-5 text-muted">{text}</p>
+                    <p className="mt-1 text-sm leading-6 text-muted">{text}</p>
                   </div>
                 </div>
               ))}
             </div>
           </Reveal>
-          <SectionIntro
-            eyebrow="Qué puedes gestionar"
-            text="Las funciones visibles dependen del perfil y los permisos de cada usuario."
-            title="Módulos orientados al proceso agrícola"
-          />
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div id="modulos" className={styles.sectionHeading}>
+            <div className="space-y-3">
+              <p className={styles.eyebrow}>Qué puedes gestionar</p>
+              <h2>Las herramientas que acompañan cada etapa.</h2>
+            </div>
+            <p className="max-w-md text-sm leading-7 text-muted">
+              Nueve módulos conectados. Las funciones disponibles dependen del perfil y los permisos
+              de cada usuario.
+            </p>
+          </div>
+          <div className={styles.modules}>
             {items.map(([number, title, description, tag], index) => {
               const Icon = featureIcons[index] ?? FiLayers;
               return (
@@ -152,19 +212,30 @@ export default function FunctionalitiesPage() {
                   delay={Math.min(index % 3, 2) * 0.06}
                   viewport
                 >
-                  <FeatureCard
-                    description={description}
-                    icon={<Icon aria-hidden="true" />}
-                    tag={tag}
-                    title={title}
-                  />
+                  <article className={styles.module}>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className={styles.icon}>
+                        <Icon aria-hidden="true" className="size-5" />
+                      </span>
+                      <span className={styles.tag}>{tag}</span>
+                    </div>
+                    <h3 className="mt-5">{title}</h3>
+                    <p className="mt-3 flex-1 text-sm leading-7 text-muted">{description}</p>
+                    <div className={styles.moduleFooter}>
+                      <span className="text-xs text-muted">Módulo {number}</span>
+                      <span className="flex items-center gap-1.5 text-xs text-accent">
+                        <FiLayers aria-hidden="true" className="size-3.5" />
+                        Información vinculada
+                      </span>
+                    </div>
+                  </article>
                 </Reveal>
               );
             })}
           </div>
         </div>
       </section>
-      <CallToAction />
-    </>
+      <AccessCta />
+    </div>
   );
 }

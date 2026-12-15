@@ -2,6 +2,7 @@
 
 import { Alert, Button, Typography } from "@heroui/react";
 import { FiSend } from "react-icons/fi";
+import styles from "./access-request.module.css";
 
 type Props = { isPending: boolean; error: string | null; isDisabled?: boolean };
 
@@ -16,7 +17,7 @@ export function SubmitActions({ isPending, error, isDisabled = false }: Props) {
           </Alert.Content>
         </Alert>
       )}
-      <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
+      <div className={styles.submitPanel}>
         <Typography.Paragraph className="max-w-lg" color="muted" size="xs">
           Enviar una solicitud no garantiza su aprobación. No necesitas crear una contraseña.
         </Typography.Paragraph>

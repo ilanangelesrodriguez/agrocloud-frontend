@@ -1,6 +1,12 @@
 "use client";
-import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
 import type { z } from "zod";
+import type {
+  evidence,
+  manualFinding,
+  aiDetection,
+  detectionValidation,
+} from "@/features/agricultural/inspection";
+
 import { useState } from "react";
 import {
   Button,
@@ -22,12 +28,10 @@ import {
   PagePagination,
   StatusBadge,
 } from "@agrocloud/ui";
-import type {
-  evidence,
-  manualFinding,
-  aiDetection,
-  detectionValidation,
-} from "@/features/agricultural/inspection";
+
+import { detectionColor, detectionName, detectionConfidence } from "../detection-display";
+
+import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
 import {
   decideDetection,
   reviewPhoto,
@@ -87,6 +91,7 @@ export function EvidenceReview({
     validations
       .filter((item) => {
         const detection = detections[item.indice_deteccion];
+
         return detection && (!item.detection_id || item.detection_id === detection.id);
       })
       .map((item) => [item.indice_deteccion, item]),
@@ -97,6 +102,7 @@ export function EvidenceReview({
   const cancelled = photo.error_ia === "Analysis cancelled; manual review requires justification.";
   const cancellable = !cancelled && ["EN_COLA", "ERROR"].includes(photo.estado_ia ?? "");
   const ownFindings = findings.filter((item) => item.id_evidencia === photo.id_evidencia);
+
   function act(action: "review" | "discard" | "cancel") {
     if (update.isPending) return;
     const input =
@@ -107,13 +113,16 @@ export function EvidenceReview({
             justificacion: justification.trim() || null,
           })
         : reasonInput.safeParse({ motivo: reason });
+
     if (action === "review" && photo.estado_ia !== "COMPLETADO" && !justification.trim()) {
       setError("Justifica la revisión manual cuando el análisis IA no está completado.");
+
       return;
     }
     setError(input.success ? "" : (input.error.issues[0]?.message ?? "Revisa los datos."));
     if (input.success) update.mutate({ action, input: input.data });
   }
+
   return (
     <section className="space-y-5 border-t border-border pt-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -141,15 +150,15 @@ export function EvidenceReview({
       ) : null}
       {inProgress ? (
         <InlineNotice
+          description="El estado se actualiza automáticamente. La revisión estará disponible al finalizar el análisis."
           status="accent"
           title={photo.estado_ia === "PROCESANDO" ? "Análisis en proceso" : "Análisis en cola"}
-          description="El estado se actualiza automáticamente. La revisión estará disponible al finalizar el análisis."
         />
       ) : photo.estado_ia === "ERROR" ? (
         <InlineNotice
+          description="Puedes reintentar el análisis o realizar una revisión manual con justificación."
           status="warning"
           title={cancelled ? "Análisis cancelado" : "El análisis no se completó"}
-          description="Puedes reintentar el análisis o realizar una revisión manual con justificación."
         />
       ) : null}
       {photo.estado_ia === "COMPLETADO" && !discarded ? (
@@ -162,28 +171,29 @@ export function EvidenceReview({
             <div className="space-y-3">
               {detections.slice((page - 1) * 10, page * 10).map((item, offset) => {
                 const index = (page - 1) * 10 + offset;
+
                 return (
                   <DetectionDecision
                     key={item.id}
+                    canReview={canReview && !update.isPending}
                     detection={item}
                     index={index}
                     photoId={photo.id_evidencia}
-                    validation={validationByIndex.get(index)}
-                    canReview={canReview && !update.isPending}
                     refresh={refresh}
+                    validation={validationByIndex.get(index)}
                   />
                 );
               })}
               <PagePagination
-                page={page}
                 last={Math.max(1, Math.ceil(detections.length / 10))}
+                page={page}
                 onChange={setPage}
               />
             </div>
           ) : (
             <EmptyState
-              title="La IA no detectó hallazgos"
               description="Revisa la imagen. Puedes registrar un hallazgo manual antes de confirmar tu revisión."
+              title="La IA no detectó hallazgos"
             />
           )}
         </>
@@ -217,25 +227,25 @@ export function EvidenceReview({
           <div className="space-y-4 rounded-xl border border-border p-4">
             <h4 className="font-semibold">Confirmar revisión de evidencia</h4>
             <TextField
-              variant="secondary"
-              value={justification}
-              onChange={setJustification}
-              isRequired={photo.estado_ia !== "COMPLETADO"}
               isDisabled={update.isPending}
+              isRequired={photo.estado_ia !== "COMPLETADO"}
+              value={justification}
+              variant="secondary"
+              onChange={setJustification}
             >
               <Label>
                 Justificación{" "}
                 {photo.estado_ia === "COMPLETADO" ? "(opcional)" : "de revisión manual"}
               </Label>
               <TextArea
-                placeholder="Explica la revisión manual o añade una observación"
-                variant="secondary"
-                rows={3}
                 maxLength={2000}
+                placeholder="Explica la revisión manual o añade una observación"
+                rows={3}
+                variant="secondary"
               />
               <FieldError />
             </TextField>
-            <Checkbox isSelected={confirmed} onChange={setConfirmed} isDisabled={update.isPending}>
+            <Checkbox isDisabled={update.isPending} isSelected={confirmed} onChange={setConfirmed}>
               <Checkbox.Content>
                 <Checkbox.Control>
                   <Checkbox.Indicator />
@@ -246,8 +256,8 @@ export function EvidenceReview({
               </Checkbox.Content>
             </Checkbox>
             <Button
-              variant="primary"
               isDisabled={!confirmed || pending > 0 || update.isPending}
+              variant="primary"
               onPress={() => act("review")}
             >
               Guardar revisión humana
@@ -258,25 +268,25 @@ export function EvidenceReview({
       {!discarded && ((canReview && !inProgress) || (canAnalyze && cancellable)) ? (
         <div className="space-y-3 rounded-xl border border-border p-4">
           <TextField
-            variant="secondary"
-            value={reason}
-            onChange={setReason}
             isDisabled={update.isPending}
+            value={reason}
+            variant="secondary"
+            onChange={setReason}
           >
             <Label>Motivo para descartar o cancelar</Label>
             <TextArea
-              placeholder="Ingresa motivo para descartar o cancelar"
-              variant="secondary"
-              rows={2}
               maxLength={2000}
+              placeholder="Ingresa motivo para descartar o cancelar"
+              rows={2}
+              variant="secondary"
             />
             <FieldError />
           </TextField>
           <div className="flex flex-wrap gap-2">
             {canReview && !inProgress ? (
               <Button
-                variant="danger"
                 isDisabled={!reason.trim() || update.isPending}
+                variant="danger"
                 onPress={() => act("discard")}
               >
                 Descartar evidencia
@@ -284,8 +294,8 @@ export function EvidenceReview({
             ) : null}
             {canAnalyze && cancellable ? (
               <Button
-                variant="secondary"
                 isDisabled={!reason.trim() || update.isPending}
+                variant="secondary"
                 onPress={() => act("cancel")}
               >
                 Cancelar análisis pendiente
@@ -327,11 +337,17 @@ function DetectionDecision({
       toast.success("Decisión de detección guardada");
     },
   });
+
   return (
     <article className="space-y-3 rounded-xl border border-border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold">
-          {index + 1}. {detection.class_name}
+        <h4 className="flex min-w-0 items-start gap-2 break-words text-sm font-semibold">
+          <span
+            aria-hidden="true"
+            className="mt-1 size-3 shrink-0 rounded-sm"
+            style={{ backgroundColor: detectionColor(detection.class_name) }}
+          />
+          {index + 1}. {detectionName(detection.class_name)}
         </h4>
         <StatusBadge
           tone={validation ? (validation.confirmada ? "success" : "neutral") : "warning"}
@@ -340,38 +356,38 @@ function DetectionDecision({
         </StatusBadge>
       </div>
       <p className="text-xs text-muted">
-        Confianza IA: {(detection.confidence * 100).toFixed(1)} % · Región ({detection.box.x1},{" "}
+        Confianza IA: {detectionConfidence(detection.confidence)} · Región ({detection.box.x1},{" "}
         {detection.box.y1})–({detection.box.x2}, {detection.box.y2})
       </p>
       {canReview ? (
         <>
           <TextField
-            variant="secondary"
-            value={notes}
-            onChange={setNotes}
             isDisabled={save.isPending}
+            value={notes}
+            variant="secondary"
+            onChange={setNotes}
           >
             <Label>Observaciones (opcional)</Label>
             <Input
+              maxLength={2000}
               placeholder="Ingresa observaciones (opcional)"
               variant="secondary"
-              maxLength={2000}
             />
             <FieldError />
           </TextField>
           <div className="flex flex-wrap gap-2">
             <Button
+              isDisabled={save.isPending}
               size="sm"
               variant="secondary"
-              isDisabled={save.isPending}
               onPress={() => save.mutate(true)}
             >
               Confirmar hallazgo
             </Button>
             <Button
+              isDisabled={save.isPending}
               size="sm"
               variant="tertiary"
-              isDisabled={save.isPending}
               onPress={() => save.mutate(false)}
             >
               Rechazar detección
@@ -411,12 +427,13 @@ function ManualFindingForm({
       toast.success("Hallazgo registrado");
     },
   });
+
   return (
     <div className="space-y-4 rounded-xl border border-border p-4">
       <Button
-        variant="secondary"
         aria-expanded={open}
         isDisabled={save.isPending}
+        variant="secondary"
         onPress={() => setOpen(!open)}
       >
         {open ? "Cerrar registro de hallazgo" : "Agregar hallazgo manual"}
@@ -430,49 +447,49 @@ function ManualFindingForm({
           <div className="space-y-4">
             {!catalog.data?.data.length ? (
               <InlineNotice
+                description="Solicita al administrador registrar los defectos aplicables a este producto."
                 status="warning"
                 title="Faltan defectos en maestros"
-                description="Solicita al administrador registrar los defectos aplicables a este producto."
               />
             ) : null}
             <CatalogSelect
-              label="Defecto observado"
-              value={kind}
-              onChange={setKind}
               disabled={save.isPending}
               items={(catalog.data?.data ?? []).map((item) => ({
                 id: item.nombre,
                 name: item.nombre,
               }))}
+              label="Defecto observado"
+              value={kind}
+              onChange={setKind}
             />
             <CatalogSelect
-              label="Naturaleza del hallazgo"
-              value={nature}
-              onChange={setNature}
               disabled={save.isPending}
               items={findingNatures.map((value) => ({
                 id: value,
                 name: value.replaceAll("_", " "),
               }))}
+              label="Naturaleza del hallazgo"
+              value={nature}
+              onChange={setNature}
             />
             <TextField
-              variant="secondary"
-              value={notes}
-              onChange={setNotes}
               isDisabled={save.isPending}
+              value={notes}
+              variant="secondary"
+              onChange={setNotes}
             >
               <Label>Descripción y justificación</Label>
               <TextArea
-                placeholder="Ingresa descripción y justificación"
-                variant="secondary"
-                rows={3}
                 maxLength={2000}
+                placeholder="Ingresa descripción y justificación"
+                rows={3}
+                variant="secondary"
               />
               <FieldError />
             </TextField>
             <Button
-              variant="primary"
               isDisabled={save.isPending || !kind}
+              variant="primary"
               onPress={() => {
                 const parsed = findingInput.safeParse({
                   id_evidencia: photoId,
@@ -480,6 +497,7 @@ function ManualFindingForm({
                   naturaleza: nature,
                   observaciones: notes,
                 });
+
                 setError(
                   parsed.success ? "" : (parsed.error.issues[0]?.message ?? "Revisa los datos."),
                 );

@@ -1,0 +1,383 @@
+.page {
+  overflow-x: clip;
+}
+
+@media (max-width: 767px) {
+  .page .heroLayout {
+    padding-block: 1.5rem 1.75rem;
+    gap: 1.25rem;
+  }
+  .page .heroSummary {
+    display: none;
+  }
+  .page .section {
+    padding-block: 1.5rem;
+  }
+  .page .explorer {
+    padding: 0.75rem;
+    gap: 0.875rem;
+    border-radius: 1rem;
+    box-shadow: none;
+  }
+  .page .detail {
+    padding: 1rem;
+    border-radius: 0.875rem;
+  }
+  .page .detailBody {
+    margin-block: 1.25rem;
+    min-height: 15rem;
+  }
+  .page .linkedRecords {
+    margin-top: 1rem;
+    padding-top: 1rem;
+  }
+  .page .stepButton {
+    min-height: 2.875rem;
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+  .page .rolesSection {
+    padding-block: 1.5rem;
+  }
+  .page .rolesGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  .page .roleCard {
+    padding: 1rem;
+    border-radius: 0.875rem;
+  }
+  .page .closing {
+    padding-block: 1.75rem;
+  }
+  .page .cta {
+    padding: 1.25rem;
+    gap: 1.25rem;
+    border-radius: 1.125rem;
+  }
+}
+
+.page h1,
+.page h2,
+.page h3 {
+  color: var(--foreground);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  overflow-wrap: break-word;
+}
+
+.page h1 {
+  max-width: 24ch;
+  font-size: clamp(1.875rem, 1.15rem + 2.8vw, 3rem);
+  line-height: 1.16;
+  text-wrap: balance;
+}
+
+.page h2 {
+  font-size: clamp(1.5rem, 1.1rem + 1.5vw, 2.125rem);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.page h3 {
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.eyebrow {
+  color: var(--accent);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.7;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background:
+    radial-gradient(
+      ellipse at top left,
+      color-mix(in srgb, var(--accent) 8%, transparent),
+      transparent 65%
+    ),
+    var(--background);
+}
+
+.heroLayout {
+  position: relative;
+  display: grid;
+  align-items: center;
+  gap: 2rem;
+  padding-block: clamp(2rem, 4vw, 3rem);
+}
+
+.heroSummary {
+  position: relative;
+  display: grid;
+  gap: 1.25rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border));
+  border-radius: 1.5rem;
+  background: var(--surface);
+}
+
+.heroSummary h2 {
+  font-size: clamp(1.25rem, 1rem + 0.6vw, 1.5rem);
+  text-wrap: pretty;
+}
+
+.summaryFlow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.summaryFlow > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 1rem 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background: color-mix(in srgb, var(--accent) 5%, var(--background));
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.section {
+  padding-block: clamp(2.5rem, 5vw, 4rem);
+  scroll-margin-top: 6rem;
+}
+
+.explorer {
+  display: grid;
+  align-items: start;
+  gap: 1.25rem;
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
+  background: var(--surface);
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--accent) 4%, transparent);
+}
+
+.explorer > nav {
+  min-width: 0;
+}
+
+.stepList {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 0.25rem 0.25rem 0.75rem;
+  scroll-snap-type: x proximity;
+}
+
+.stepList > li {
+  flex-shrink: 0;
+  scroll-snap-align: start;
+}
+
+.fullStepTitle {
+  display: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.mobileStepTitle {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.stepButton {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  text-align: left;
+  line-height: 1.4;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.stepButton:hover {
+  background: var(--surface-secondary);
+}
+
+.stepButton[aria-current="step"] {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+  background: color-mix(in srgb, var(--accent) 8%, var(--background));
+}
+
+.stepButton:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: clamp(1rem, 2.5vw, 2rem);
+  border: 1px solid rgb(183 230 207 / 15%);
+  border-radius: 1.125rem;
+  background:
+    radial-gradient(ellipse at top right, rgb(97 196 134 / 15%), transparent 65%),
+    linear-gradient(135deg, #104e3b, #103b33);
+  color: white;
+}
+
+.detailBody {
+  min-height: 16rem;
+  margin-block: 1.5rem;
+}
+
+.linkedRecords {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgb(255 255 255 / 15%);
+}
+
+.detail h3 {
+  color: white;
+  font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+  line-height: 1.3;
+}
+
+.rolesSection {
+  padding-block: clamp(2rem, 4vw, 3rem);
+  border-block: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.rolesGrid {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.roleCard {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--background);
+}
+
+.roleCard h3 {
+  font-size: 0.875rem;
+}
+
+.closing {
+  padding-block: clamp(2.5rem, 5vw, 4rem);
+}
+
+.cta {
+  display: grid;
+  align-items: center;
+  gap: 2rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border: 1px solid rgb(183 230 207 / 15%);
+  border-radius: 1.5rem;
+  background: linear-gradient(120deg, #104b38, #103b33);
+}
+
+.cta h2 {
+  max-width: 25ch;
+  color: white;
+}
+
+.cta .eyebrow {
+  color: #b7e6cf;
+}
+
+@media (min-width: 640px) {
+  .rolesGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .heroLayout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+    gap: 3rem;
+  }
+
+  .explorer {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 1.5rem;
+  }
+
+  .stepList {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+    gap: 0.375rem;
+    padding: 0;
+  }
+
+  .stepButton {
+    min-height: 3.25rem;
+    border-color: transparent;
+  }
+
+  .fullStepTitle {
+    display: block;
+  }
+
+  .mobileStepTitle {
+    display: none;
+  }
+
+  .detail {
+    min-height: 26rem;
+  }
+
+  .rolesGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .cta {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr);
+    gap: 3rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .page :global(.site-button) {
+    min-height: 2.875rem;
+    padding-inline: 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  .stepButton > span > span {
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .detailBody p {
+    font-size: 0.875rem;
+    line-height: 1.75;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stepButton {
+    transition: none;
+  }
+}

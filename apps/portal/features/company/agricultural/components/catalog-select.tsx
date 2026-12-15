@@ -23,18 +23,19 @@ export function CatalogSelect({
 }) {
   return (
     <Select
-      name={name}
-      variant="secondary"
-      isRequired={!optional}
+      className="min-w-0 w-full"
       isDisabled={disabled}
-      value={value || (optional ? "__all" : null)}
-      onChange={(key) => onChange(typeof key === "string" && key !== "__all" ? key : "")}
+      isRequired={!optional}
+      name={name}
       placeholder="Selecciona una opción"
+      value={value || (optional ? "__all" : null)}
+      variant="secondary"
+      onChange={(key) => onChange(typeof key === "string" && key !== "__all" ? key : "")}
     >
       <Label>{label}</Label>
-      <Select.Trigger>
-        <Select.Value />
-        <Select.Indicator />
+      <Select.Trigger className="h-11 min-h-11 w-full min-w-0">
+        <Select.Value className="min-w-0 flex-1 truncate text-left" />
+        <Select.Indicator className="shrink-0" />
       </Select.Trigger>
       <Select.Popover>
         <ListBox aria-label={label}>

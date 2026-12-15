@@ -1,0 +1,204 @@
+.page {
+  max-width: 64rem;
+  padding-block: clamp(1.5rem, 4vw, 3rem);
+}
+
+.card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
+  background: var(--surface);
+  box-shadow: 0 8px 30px color-mix(in srgb, var(--accent) 4%, transparent);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.25rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--accent) 5%, var(--surface)),
+    var(--surface)
+  );
+}
+
+.statusIcon {
+  display: grid;
+  flex-shrink: 0;
+  width: 3.5rem;
+  height: 3.5rem;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border));
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  color: var(--accent);
+}
+
+.eyebrow {
+  margin-bottom: 0.5rem;
+  color: var(--accent);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+.page h1 {
+  color: var(--foreground);
+  font-size: clamp(1.5rem, 1.1rem + 1.4vw, 2rem);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  text-wrap: pretty;
+}
+
+.page h2 {
+  color: var(--foreground);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+}
+
+.page h3 {
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.layout {
+  display: grid;
+  align-items: start;
+  gap: 1.5rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.steps {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.steps > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.stepNumber {
+  display: grid;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--background);
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.receipt {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--background);
+}
+
+.reference {
+  display: block;
+  margin-top: 0.875rem;
+  padding: 0.875rem;
+  border: 1px dashed color-mix(in srgb, var(--accent) 30%, var(--border));
+  border-radius: 0.625rem;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  margin-inline: clamp(1.25rem, 3vw, 2rem);
+  padding: 1rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.25rem clamp(1.25rem, 3vw, 2rem) clamp(1.25rem, 3vw, 2rem);
+}
+
+@media (min-width: 768px) {
+  .layout {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 2rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .page {
+    padding-block: 1.25rem 1.75rem;
+  }
+  .card {
+    border-radius: 1rem;
+    box-shadow: none;
+  }
+  .header {
+    gap: 0.875rem;
+    padding: 1rem;
+  }
+  .statusIcon {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.75rem;
+  }
+  .statusIcon svg {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+  .page .header h1 {
+    font-size: 1.375rem;
+    line-height: 1.25;
+  }
+  .page h2 {
+    font-size: 1rem;
+  }
+  .page h3 {
+    font-size: 0.875rem;
+  }
+  .layout {
+    gap: 1.25rem;
+    padding: 1rem;
+  }
+  .receipt {
+    padding: 1rem;
+  }
+  .steps {
+    gap: 1rem;
+  }
+  .note {
+    margin-inline: 1rem;
+  }
+  .actions {
+    flex-direction: column;
+    padding: 0.25rem 1rem 1rem;
+  }
+  .actions a {
+    width: 100%;
+  }
+}

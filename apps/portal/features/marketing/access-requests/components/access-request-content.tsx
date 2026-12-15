@@ -2,46 +2,56 @@
 
 import Link from "next/link";
 import { Alert, Card, Typography } from "@heroui/react";
-import { FiArrowLeft } from "react-icons/fi";
+import { FiArrowLeft, FiShield } from "react-icons/fi";
 
-import { PageHero } from "@/components/marketing/marketing";
+import { MarketingBackdrop } from "@/components/marketing/marketing/marketing-backdrop";
+import styles from "./access-request.module.css";
 import { AccessRequestForm } from "@/features/marketing/access-requests/access-request-form";
 
 const steps = [
-  { title: "Envía la solicitud", text: "Datos de tu empresa" },
-  { title: "Espera la revisión", text: "El equipo evalúa el registro" },
-  { title: "Activa y comienza", text: "Empieza con Gratis o confirma tu plan" },
+  { title: "Envía la solicitud", shortTitle: "Solicitud", text: "Datos de tu empresa" },
+  { title: "Espera la revisión", shortTitle: "Revisión", text: "El equipo evalúa el registro" },
+  {
+    title: "Activa y comienza",
+    shortTitle: "Activación",
+    text: "Empieza con Gratis o confirma tu plan",
+  },
 ];
 
 type Props = { privacyVersion?: string; selectedOfferKey?: string };
 
 export function AccessRequestContent({ privacyVersion, selectedOfferKey }: Props) {
   return (
-    <>
-      <PageHero
-        compact
-        description="Completa los datos de tu empresa para iniciar el proceso de revisión y activación."
-        eyebrow="Acceso empresarial"
-        title="Solicita acceso empresarial"
-      />
-      <section className="site-section site-section-first">
-        <div className="site-container max-w-4xl">
-          <Card className="mb-5 border border-brand-600/20 bg-surface shadow-sm shadow-brand-700/5">
-            <Card.Content className="p-5 sm:p-6">
-              {/* Proceso en 3 pasos: círculo + texto, unidos por una línea en escritorio */}
-              <ol aria-label="Proceso de solicitud" className="flex flex-col gap-5 sm:flex-row">
+    <div className={styles.page}>
+      <section className={styles.hero}>
+        <MarketingBackdrop />
+        <div className={`site-container ${styles.heroContent}`}>
+          <p className={styles.eyebrow}>Acceso empresarial</p>
+          <h1>Comencemos con tu empresa.</h1>
+          <p className="max-w-2xl text-base leading-7 text-muted">
+            Completa la información de tu organización y de la persona de contacto. Revisaremos la
+            solicitud antes de activar el acceso.
+          </p>
+          <span className="inline-flex items-center gap-2 text-xs leading-6 text-accent">
+            <FiShield aria-hidden="true" className="size-4 shrink-0" />
+            Enviar la solicitud no genera cobros ni requiere una contraseña.
+          </span>
+        </div>
+      </section>
+      <section className={styles.section}>
+        <div className={`site-container ${styles.formContainer}`}>
+          <Card className={styles.processStrip}>
+            <Card.Content className={styles.processContent}>
+              {/* Resumen del proceso; no representa el avance dentro del formulario. */}
+              <ol aria-label="Proceso de solicitud" className={styles.processSteps}>
                 {steps.map((step, index) => {
                   const isFirst = index === 0;
-                  const isLast = index === steps.length - 1;
 
                   return (
-                    <li
-                      key={step.title}
-                      className={`flex items-center gap-3 ${isLast ? "sm:flex-none" : "sm:flex-1"}`}
-                    >
+                    <li key={step.title} className="flex min-w-0 items-start gap-3">
                       <span
                         aria-hidden="true"
-                        className={`grid size-10 shrink-0 place-items-center rounded-full font-mono text-sm font-semibold ${
+                        className={`${styles.processNumber} grid shrink-0 place-items-center rounded-full text-sm font-semibold ${
                           isFirst
                             ? "bg-brand-700 text-white shadow-md shadow-brand-700/25"
                             : "bg-brand-600/10 text-brand-700 dark:bg-brand-700/25 dark:text-brand-400"
@@ -50,19 +60,18 @@ export function AccessRequestContent({ privacyVersion, selectedOfferKey }: Props
                         {index + 1}
                       </span>
                       <div className="min-w-0">
-                        <Typography.Paragraph className="text-sm font-semibold leading-snug text-foreground">
+                        <Typography.Paragraph
+                          className={`${styles.processFullTitle} text-sm font-semibold leading-snug text-foreground`}
+                        >
                           {step.title}
                         </Typography.Paragraph>
-                        <Typography.Paragraph className="text-xs leading-snug text-muted">
+                        <span className={styles.processShortTitle}>{step.shortTitle}</span>
+                        <Typography.Paragraph
+                          className={`${styles.processDescription} text-xs leading-snug text-muted`}
+                        >
                           {step.text}
                         </Typography.Paragraph>
                       </div>
-                      {!isLast ? (
-                        <span
-                          aria-hidden="true"
-                          className="mx-2 hidden h-px min-w-6 flex-1 bg-brand-600/25 sm:block"
-                        />
-                      ) : null}
                     </li>
                   );
                 })}
@@ -78,8 +87,8 @@ export function AccessRequestContent({ privacyVersion, selectedOfferKey }: Props
               <Alert.Content>
                 <Alert.Title>Solicitudes temporalmente deshabilitadas</Alert.Title>
                 <Alert.Description>
-                  El registro empresarial se habilitará cuando el aviso de privacidad y los
-                  servicios de incorporación estén validados. Vuelve a consultar esta página.
+                  La recepción de nuevas solicitudes no está disponible por el momento. Puedes
+                  consultar las modalidades de acceso en la página de planes.
                 </Alert.Description>
               </Alert.Content>
             </Alert>
@@ -93,6 +102,6 @@ export function AccessRequestContent({ privacyVersion, selectedOfferKey }: Props
           </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "@/styles/marketing-mobile.css";
 
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
@@ -36,14 +37,16 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
 
   return (
     <OnboardingAvailabilityProvider enabled={onboardingAvailable}>
-      <a className="site-skip" href="#contenido">
-        Saltar al contenido
-      </a>
-      <SiteHeader />
-      <main className="min-h-[60vh]" id="contenido">
-        {children}
-      </main>
-      <SiteFooter />
+      <div className="marketing-site">
+        <a className="site-skip" href="#contenido">
+          Saltar al contenido
+        </a>
+        <SiteHeader />
+        <main className="min-h-[60vh]" id="contenido">
+          {children}
+        </main>
+        <SiteFooter />
+      </div>
     </OnboardingAvailabilityProvider>
   );
 }

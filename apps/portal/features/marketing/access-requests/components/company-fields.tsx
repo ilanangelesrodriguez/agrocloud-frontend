@@ -22,7 +22,7 @@ export function CompanyFields({ control, errors, getValues, setValue }: Props) {
       step="01 / Empresa"
       title="Información de la organización"
     >
-      <div className="grid items-start gap-x-5 gap-y-5 sm:grid-cols-2">
+      <div className="grid items-start gap-x-5 gap-y-5 md:grid-cols-2">
         <RucLookupField
           control={control}
           errors={errors}

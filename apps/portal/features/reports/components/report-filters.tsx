@@ -102,6 +102,7 @@ function SearchFilter({
   return (
     <ComboBox
       allowsCustomValue
+      className="min-w-0 w-full"
       inputValue={value}
       isDisabled={disabled}
       menuTrigger="input"
@@ -109,8 +110,9 @@ function SearchFilter({
       onInputChange={onChange}
     >
       <Label>{label}</Label>
-      <ComboBox.InputGroup>
+      <ComboBox.InputGroup className="min-w-0 w-full">
         <Input
+          className="min-w-0 w-full"
           maxLength={150}
           placeholder="Buscar o escribir valor histórico"
           variant="secondary"
@@ -214,10 +216,10 @@ export function ReportFilters({
   }
 
   return (
-    <section className="space-y-3 rounded-2xl border border-border bg-surface p-5 sm:p-6">
+    <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
       <h2 className="font-semibold">Filtros del reporte</h2>
       <Form
-        className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        className="grid min-w-0 items-start gap-4 md:grid-cols-2 2xl:grid-cols-3"
         validationBehavior="native"
         onSubmit={submit}
       >
@@ -262,32 +264,42 @@ export function ReportFilters({
             setVariety("");
           }}
         />
-        <SearchFilter
-          disabled={!product.trim()}
-          items={varieties}
-          label="Variedad histórica"
-          value={variety}
-          onChange={setVariety}
-        />
-        <CatalogSelect
-          optional
-          emptyLabel="Todos los productores"
-          items={producers}
-          label="Productor"
-          value={producer}
-          onChange={setProducer}
-        />
-        {models ? (
-          <CatalogSelect
-            optional
-            emptyLabel="Todos los modelos"
-            items={models}
-            label="Modelo"
-            value={model}
-            onChange={setModel}
-          />
-        ) : null}
-        <div className="flex flex-wrap gap-2 border-t border-border pt-4 sm:col-span-2 lg:col-span-3">
+        <details
+          className="min-w-0 rounded-xl border border-border p-4 md:col-span-2 2xl:col-span-3"
+          open={Boolean(filter.variedad || filter.producer_id || filter.model_id)}
+        >
+          <summary className="cursor-pointer text-sm font-medium">
+            Filtros adicionales · variedad, productor{models ? " y modelo" : ""}
+          </summary>
+          <div className="mt-4 grid min-w-0 items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
+            <SearchFilter
+              disabled={!product.trim()}
+              items={varieties}
+              label="Variedad histórica"
+              value={variety}
+              onChange={setVariety}
+            />
+            <CatalogSelect
+              optional
+              emptyLabel="Todos los productores"
+              items={producers}
+              label="Productor"
+              value={producer}
+              onChange={setProducer}
+            />
+            {models ? (
+              <CatalogSelect
+                optional
+                emptyLabel="Todos los modelos"
+                items={models}
+                label="Modelo"
+                value={model}
+                onChange={setModel}
+              />
+            ) : null}
+          </div>
+        </details>
+        <div className="flex flex-wrap gap-2 border-t border-border pt-4 md:col-span-2 2xl:col-span-3">
           <Button isPending={busy} type="submit" variant="primary">
             Aplicar filtros
           </Button>
@@ -317,7 +329,10 @@ export function ReportFilters({
         </p>
       ) : null}
       {children}
-      <p className="border-t border-border pt-3 text-xs leading-relaxed text-muted" role="status">
+      <p
+        className="break-words border-t border-border pt-3 text-xs leading-relaxed text-muted [overflow-wrap:anywhere]"
+        role="status"
+      >
         Aplicados: {filter.from ?? "Sin inicio"} → {filter.to ?? "Sin fin"} (UTC) ·{" "}
         {filter.producto ?? "Todos los productos"} · {filter.variedad ?? "Todas las variedades"} ·{" "}
         {filter.producer_id

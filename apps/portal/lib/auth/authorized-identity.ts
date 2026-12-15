@@ -4,9 +4,10 @@ import type { IdentityUser } from "./schemas";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { attachSession, sessionFromRequest } from "./cookie-session";
-import { identityRequest } from "./gateway";
+import { AiConfigurationError, identityRequest } from "./gateway";
 import { remoteError, reply } from "./route-utils";
 import { ensureAccess, fetchIdentityUser } from "./session-service";
+
 import { agriculturalErrorMessage } from "@/features/agricultural/errors";
 
 export function positiveInteger(value: string) {
@@ -57,6 +58,7 @@ export async function authorizedIdentity(
         const payload =
           options.service === "agricultural" ? await upstream.json().catch(() => null) : null;
         const agriculturalMessage = agriculturalErrorMessage(payload?.message);
+
         return finish(
           reply(
             {
@@ -152,7 +154,11 @@ export async function authorizedIdentity(
               502,
             ),
       );
-    } catch {
+    } catch (error) {
+      if (error instanceof AiConfigurationError) {
+        return finish(reply({ message: error.message }, 503));
+      }
+
       return finish(reply({ message: "No se pudo conectar con el Gateway." }, 502));
     }
   } catch {

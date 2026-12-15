@@ -1,3 +1,10 @@
+export class AiConfigurationError extends Error {
+  constructor() {
+    super("La conexión privada con IA no está configurada en el servidor.");
+    this.name = "AiConfigurationError";
+  }
+}
+
 /** All calls go through the gateway; credentials are never exposed to the browser. */
 export async function identityRequest(
   path: string,
@@ -91,7 +98,7 @@ export async function identityRequest(
     options.service === "ai" &&
     (!process.env.AI_SERVICE_API_KEY || (options.method && options.method !== "GET"))
   )
-    throw new Error("Configura la integración privada de IA.");
+    throw new AiConfigurationError();
   const multipart = options.body instanceof FormData ? options.body : undefined;
 
   return fetch(url, {

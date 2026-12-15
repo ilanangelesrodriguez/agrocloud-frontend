@@ -17,4 +17,5 @@ export const siteConfig = {
 
 export const portalLoginUrl = siteConfig.portalLoginUrl;
 
-export const portalEntryUrl = "/portal";
+// Login también resuelve el destino de los usuarios con sesión activa.
+export const portalEntryUrl = portalLoginUrl;

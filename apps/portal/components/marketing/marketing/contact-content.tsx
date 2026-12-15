@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Card, Chip, Typography } from "@heroui/react";
+import { Card, Typography } from "@heroui/react";
 import { FiArrowUpRight, FiLogIn, FiBriefcase, FiShield, FiCheckCircle } from "react-icons/fi";
 import { Reveal } from "@/components/marketing/reveal";
 
-import { PageHero } from "@/components/marketing/marketing";
+import { MarketingBackdrop } from "./marketing-backdrop";
+import styles from "./contact.module.css";
 import { useOnboardingAvailability } from "@/components/marketing/onboarding-availability";
 import { portalLoginUrl } from "@/config/marketing/site";
 
@@ -13,26 +14,31 @@ export function ContactContent() {
   const onboardingAvailable = useOnboardingAvailability();
 
   return (
-    <>
-      <PageHero
-        description={
-          onboardingAvailable
-            ? "Si necesitas implementar AgroCloud, inicia una solicitud empresarial para revisión."
-            : "Conoce nuestras modalidades de acceso. El formulario para nuevas empresas está temporalmente deshabilitado."
-        }
-        eyebrow="Contacto"
-        title="¿Cómo podemos ayudarte a comenzar?"
-      />
+    <div className={styles.page}>
+      <section className={styles.hero}>
+        <MarketingBackdrop />
+        <div className={`site-container ${styles.heroContent}`}>
+          <p className={styles.eyebrow}>Contacto y acceso</p>
+          <h1>
+            Encuentra el siguiente paso
+            <br />
+            <span className="text-accent">para tu empresa.</span>
+          </h1>
+          <p className="max-w-xl text-base leading-7 text-muted">
+            {onboardingAvailable
+              ? "¿Quieres comenzar con AgroCloud o ya tienes una cuenta? Elige la opción que corresponde a tu organización."
+              : "Consulta las modalidades disponibles o ingresa al portal de tu organización. Las nuevas solicitudes están temporalmente deshabilitadas."}
+          </p>
+        </div>
+      </section>
 
-      <section className="site-section site-section-first">
-        <div className="site-container grid max-w-6xl gap-5 lg:grid-cols-2 lg:gap-7">
+      <section className={styles.section}>
+        <div className={`site-container ${styles.cards}`}>
           <Reveal viewport className="h-full">
-            <Card className="site-card h-full border border-brand-600/20 shadow-sm shadow-brand-700/5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-brand-600/40 hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none">
-              <Card.Content className="flex h-full flex-col p-7 sm:p-9">
+            <Card className={styles.card}>
+              <Card.Content className="flex h-full flex-col p-5 sm:p-7">
                 <div className="flex items-center justify-between gap-3">
-                  <Chip color="accent" size="sm" variant="soft">
-                    Nuevas empresas
-                  </Chip>
+                  <span className={styles.eyebrow}>Nuevas empresas</span>
                   <span className="grid size-11 place-items-center rounded-xl bg-brand-600/10 text-accent">
                     <FiBriefcase aria-hidden="true" className="size-5" />
                   </span>
@@ -40,10 +46,10 @@ export function ContactContent() {
                 <Typography.Heading className="mt-4 text-2xl font-semibold" level={2}>
                   {onboardingAvailable ? "Solicitar acceso" : "Explorar planes"}
                 </Typography.Heading>
-                <Typography.Paragraph className="mt-3 min-h-20 text-sm leading-7 text-muted">
+                <Typography.Paragraph className="mt-3 flex-1 text-sm leading-7 text-muted">
                   {onboardingAvailable
                     ? "Envía los datos de tu organización y describe su operación. La solicitud se registrará para revisión."
-                    : "Consulta las modalidades disponibles. Las nuevas solicitudes se habilitarán después de validar la incorporación y el aviso de privacidad."}
+                    : "Consulta los planes y sus condiciones mientras se habilita la recepción de nuevas solicitudes."}
                 </Typography.Paragraph>
                 <Link
                   className="site-button site-button-primary mt-6"
@@ -57,12 +63,10 @@ export function ContactContent() {
           </Reveal>
 
           <Reveal viewport className="h-full" delay={0.09}>
-            <Card className="site-card h-full border border-brand-600/20 shadow-sm shadow-brand-700/5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-brand-600/40 hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none">
-              <Card.Content className="flex h-full flex-col p-7 sm:p-9">
+            <Card className={styles.card}>
+              <Card.Content className="flex h-full flex-col p-5 sm:p-7">
                 <div className="flex items-center justify-between gap-3">
-                  <Chip color="accent" size="sm" variant="soft">
-                    Cuentas existentes
-                  </Chip>
+                  <span className={styles.eyebrow}>Cuentas existentes</span>
                   <span className="grid size-11 place-items-center rounded-xl bg-brand-600/10 text-accent">
                     <FiShield aria-hidden="true" className="size-5" />
                   </span>
@@ -70,7 +74,7 @@ export function ContactContent() {
                 <Typography.Heading className="mt-4 text-2xl font-semibold" level={2}>
                   Acceder al portal
                 </Typography.Heading>
-                <Typography.Paragraph className="mt-3 min-h-20 text-sm leading-7 text-muted">
+                <Typography.Paragraph className="mt-3 flex-1 text-sm leading-7 text-muted">
                   Si ya tienes un usuario activo, utiliza el portal empresarial. Las consultas sobre
                   cuentas se gestionan por los canales de tu organización.
                 </Typography.Paragraph>
@@ -81,7 +85,8 @@ export function ContactContent() {
                   </Link>
                 ) : (
                   <Typography.Paragraph className="mt-6 text-xs leading-6 text-muted">
-                    El enlace al portal se habilitará cuando se configure su dirección pública.
+                    El acceso al portal no está disponible por el momento. Consulta con el
+                    administrador de tu organización.
                   </Typography.Paragraph>
                 )}
               </Card.Content>
@@ -89,15 +94,22 @@ export function ContactContent() {
           </Reveal>
         </div>
 
-        <Typography.Paragraph className="site-container mt-7 flex max-w-6xl items-start gap-2 text-sm leading-7 text-muted">
-          <FiCheckCircle aria-hidden="true" className="mt-1.5 size-4 shrink-0 text-accent" />
-          {onboardingAvailable
-            ? "Para incorporaciones nuevas, utiliza el formulario empresarial."
-            : "La recepción de solicitudes empresariales todavía no está habilitada."}{" "}
-          Si tu organización ya tiene una cuenta, solicita asistencia a su administrador. Los
-          canales oficiales de soporte se comunicarán cuando estén disponibles.
-        </Typography.Paragraph>
+        <div className="site-container">
+          <div className={styles.supportNote}>
+            <FiCheckCircle aria-hidden="true" className="mt-1.5 size-4 shrink-0 text-accent" />
+            <div>
+              <h2>¿Necesitas ayuda con una cuenta existente?</h2>
+              <p className="mt-2 text-sm leading-7 text-muted">
+                {onboardingAvailable
+                  ? "Para incorporaciones nuevas, utiliza el formulario empresarial."
+                  : "La recepción de solicitudes empresariales todavía no está habilitada."}{" "}
+                Si tu organización ya tiene una cuenta, solicita asistencia a su administrador. Los
+                canales oficiales de soporte se comunicarán cuando estén disponibles.
+              </p>
+            </div>
+          </div>
+        </div>
       </section>
-    </>
+    </div>
   );
 }

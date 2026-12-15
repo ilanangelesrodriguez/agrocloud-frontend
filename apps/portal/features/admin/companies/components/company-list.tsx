@@ -1,12 +1,15 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Avatar, Table } from "@heroui/react";
+import { Avatar, Table, Tooltip } from "@heroui/react";
+import { FiEye } from "react-icons/fi";
 import { EmptyState, LoadingState, StatusBadge, ErrorState, PagePagination } from "@agrocloud/ui";
-import { AdminHeading } from "@/features/admin/components/admin-ui";
-import { AdminFilterBar, matchesSearch } from "@/features/admin/components/admin-filter-bar";
+
 import { useCompaniesPage } from "../hooks";
 import { companyStatus, companyTone } from "../status";
+
+import { AdminHeading } from "@/features/admin/components/admin-ui";
+import { AdminFilterBar, matchesSearch } from "@/features/admin/components/admin-filter-bar";
 export function Companies() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -20,20 +23,21 @@ export function Companies() {
           ? companyTone(company.estado) === "success"
           : companyTone(company.estado) === "danger")),
   );
+
   return (
     <section className="space-y-4">
       <AdminHeading title="Empresas registradas" />
       <AdminFilterBar
-        search={search}
-        onSearch={setSearch}
-        status={status}
-        onStatus={setStatus}
         placeholder="Empresa, nombre comercial o RUC"
+        search={search}
         states={[
           { id: "all", label: "Todas" },
           { id: "Activa", label: "Activas" },
           { id: "Inactiva", label: "Inactivas" },
         ]}
+        status={status}
+        onSearch={setSearch}
+        onStatus={setStatus}
       />
       {companies.isPending ? (
         <LoadingState label="Cargando empresas" />
@@ -42,7 +46,7 @@ export function Companies() {
       ) : (
         <div className="paginated-content">
           {rows.length ? (
-            <Table className="overflow-hidden rounded-2xl border border-border bg-surface">
+            <Table className="overflow-hidden">
               <Table.ScrollContainer>
                 <Table.Content aria-label="Empresas registradas" className="min-w-[720px]">
                   <Table.Header>
@@ -50,7 +54,7 @@ export function Companies() {
                     <Table.Column>RUC</Table.Column>
                     <Table.Column>Estado</Table.Column>
                     <Table.Column>Verificación tributaria</Table.Column>
-                    <Table.Column>Acciones</Table.Column>
+                    <Table.Column className="w-20 text-center">Acciones</Table.Column>
                   </Table.Header>
                   <Table.Body items={rows}>
                     {(company) => (
@@ -59,9 +63,9 @@ export function Companies() {
                           <div className="flex items-center gap-3 py-2">
                             <Avatar className="size-10 shrink-0 rounded-xl">
                               <Avatar.Image
-                                src={company.logo_url ?? undefined}
                                 alt=""
                                 className="object-contain"
+                                src={company.logo_url ?? undefined}
                               />
                               <Avatar.Fallback>
                                 {company.razon_social.trim().slice(0, 2).toUpperCase()}
@@ -69,8 +73,8 @@ export function Companies() {
                             </Avatar>
                             <div className="min-w-0 max-w-xs">
                               <Link
-                                href={"/admin/companies/" + company.id_empresa}
                                 className="break-words text-sm font-semibold text-accent"
+                                href={"/admin/companies/" + company.id_empresa}
                               >
                                 {company.nombre_comercial || company.razon_social}
                               </Link>
@@ -93,12 +97,21 @@ export function Companies() {
                           </span>
                         </Table.Cell>
                         <Table.Cell>
-                          <Link
-                            href={"/admin/companies/" + company.id_empresa}
-                            className="inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-sm font-medium text-accent"
-                          >
-                            Ver detalle
-                          </Link>
+                          <Tooltip delay={300}>
+                            <Tooltip.Trigger className="flex justify-center">
+                              <Link
+                                aria-label={`Ver detalle de ${company.nombre_comercial || company.razon_social}`}
+                                className="mx-auto flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-accent transition-colors hover:border-accent/30 hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                                href={"/admin/companies/" + company.id_empresa}
+                              >
+                                <FiEye aria-hidden="true" className="size-4" />
+                              </Link>
+                            </Tooltip.Trigger>
+                            <Tooltip.Content placement="top">
+                              <Tooltip.Arrow />
+                              Ver detalle
+                            </Tooltip.Content>
+                          </Tooltip>
                         </Table.Cell>
                       </Table.Row>
                     )}
@@ -108,8 +121,8 @@ export function Companies() {
             </Table>
           ) : (
             <EmptyState
-              title="Sin empresas para esta vista"
               description="Cambia los filtros o consulta otra página."
+              title="Sin empresas para esta vista"
             />
           )}
           <PagePagination last={companies.data.meta.last_page} page={page} onChange={setPage} />

@@ -1,8 +1,8 @@
 "use client";
 
-import { DateInput } from "@/components/date-input";
-
 import { Input, Label, TextField, FieldError } from "@heroui/react";
+
+import { DateInput } from "@/components/date-input";
 
 export function OfferField({
   label,
@@ -11,6 +11,14 @@ export function OfferField({
   type = "text",
   required,
   step,
+  placeholder,
+  min,
+  max,
+  maxLength,
+  value,
+  onChange,
+  disabled,
+  error,
 }: {
   label: string;
   name: string;
@@ -18,10 +26,20 @@ export function OfferField({
   type?: "text" | "number" | "date";
   required?: boolean;
   step?: string;
+  placeholder?: string;
+  min?: number;
+  max?: number;
+  maxLength?: number;
+  value?: string;
+  onChange?: (value: string) => void;
+  disabled?: boolean;
+  error?: string;
 }) {
   if (type === "date") {
     return (
       <DateInput
+        disabled={disabled}
+        error={error}
         initial={initial == null ? undefined : String(initial)}
         label={label}
         name={name}
@@ -33,14 +51,24 @@ export function OfferField({
   return (
     <TextField
       variant="secondary"
-      defaultValue={String(initial ?? "")}
+      {...(value !== undefined ? { value, onChange } : { defaultValue: String(initial ?? "") })}
+      isDisabled={disabled}
+      isInvalid={Boolean(error)}
       isRequired={required}
       name={name}
       type={type}
     >
       <Label>{label}</Label>
-      <Input placeholder={String(label)} variant="secondary" className="w-full" step={step} />
-      <FieldError />
+      <Input
+        className="w-full"
+        max={max}
+        maxLength={maxLength}
+        min={min}
+        placeholder={placeholder}
+        step={step}
+        variant="secondary"
+      />
+      <FieldError>{error}</FieldError>
     </TextField>
   );
 }

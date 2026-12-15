@@ -2,7 +2,8 @@
 import type { FormEvent } from "react";
 import type { z } from "zod";
 import type { incidentRecord } from "../schema";
-import { useState } from "react";
+
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Autocomplete,
@@ -17,13 +18,16 @@ import {
   Form,
 } from "@heroui/react";
 import { ErrorState, FormNotice, LoadingState, PagePagination } from "@agrocloud/ui";
-import { CreationDrawer } from "@/components/creation-drawer";
-import { CatalogSelect } from "@/features/company/agricultural/components/catalog-select";
-import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
-import { canManageCompany } from "@/features/company/navigation";
+
 import { incidentInput, incidentUpdate, incidentLabels } from "../schema";
 import { fetchIncidentHistory, saveIncident } from "../api";
 import { useIncidentOptions } from "../hooks";
+
+import { CreationDrawer, DrawerFormActions } from "@/components/creation-drawer";
+import { CatalogSelect } from "@/features/company/agricultural/components/catalog-select";
+import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
+import { canManageCompany } from "@/features/company/navigation";
+import { fieldErrorsFrom } from "@/lib/form-fields";
 export function IncidentEditor({
   incident,
   lotId,
@@ -33,6 +37,8 @@ export function IncidentEditor({
 }) {
   const { data: actor } = useCurrentUser();
   const cache = useQueryClient();
+  const formId = useId();
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const [responsible, setResponsible] = useState("");
@@ -75,6 +81,7 @@ export function IncidentEditor({
     },
     retry: false,
   });
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (save.isPending) return;
@@ -93,21 +100,23 @@ export function IncidentEditor({
           gravedad: severity,
           responsable: Number(responsible),
         });
+
     setError(parsed.success ? "" : (parsed.error.issues[0]?.message ?? "Revisa los datos."));
+    setFieldErrors(parsed.success ? {} : fieldErrorsFrom(parsed.error.issues));
     if (parsed.success) save.mutate(parsed.data);
   }
   if (!allowed && !incident) return null;
+
   return (
     <CreationDrawer
-      open={open}
-      onOpenChange={setOpen}
       busy={save.isPending}
-      title={incident ? incident.titulo : "Registrar incidencia"}
       description={
         incident
           ? "Revisa el historial y registra las acciones de seguimiento."
           : "Asigna un responsable activo y describe el problema del lote."
       }
+      open={open}
+      title={incident ? incident.titulo : "Registrar incidencia"}
       trigger={
         <Button
           variant="secondary"
@@ -116,6 +125,8 @@ export function IncidentEditor({
             setResponsible("");
             setEvidence("");
             setError("");
+            setFieldErrors({});
+            setSeverity("MEDIA");
             setHistoryPage(1);
             save.reset();
             setOpen(true);
@@ -124,10 +135,11 @@ export function IncidentEditor({
           {incident ? "Ver seguimiento" : "Registrar incidencia"}
         </Button>
       }
+      onOpenChange={setOpen}
     >
       {incident ? (
         <>
-          <p className="mb-3 text-sm text-muted">
+          <p className="mb-4 rounded-xl bg-default/50 p-4 text-sm leading-6 text-muted [overflow-wrap:anywhere]">
             {incident.descripcion} · {incidentLabels[incident.estado]} · Gravedad{" "}
             {incidentLabels[incident.gravedad]?.toLocaleLowerCase("es")}
           </p>
@@ -141,12 +153,14 @@ export function IncidentEditor({
               <ol className="mb-4 space-y-3 border-l-2 border-border pl-4">
                 {history.data.data.map((item) => {
                   let changes: Record<string, unknown> = {};
+
                   try {
                     changes =
                       typeof item.cambios === "string" ? JSON.parse(item.cambios) : item.cambios;
                   } catch {
                     /* Un evento histórico puede carecer de detalle válido. */
                   }
+
                   return (
                     <li key={item.id}>
                       <p className="font-medium">
@@ -155,11 +169,16 @@ export function IncidentEditor({
                           : "Seguimiento actualizado"}
                       </p>
                       <time className="text-xs text-muted" dateTime={item.created_at}>
-                        {new Date(item.created_at).toLocaleString("es-PE")}
+                        {new Date(item.created_at).toLocaleString("es-PE", {
+                          timeZone: "America/Lima",
+                        })}
                       </time>
                       {["accion", "comprobacion"].map((key) =>
                         typeof changes[key] === "string" ? (
-                          <p key={key} className="text-sm">
+                          <p
+                            key={key}
+                            className="whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]"
+                          >
                             {String(changes[key])}
                           </p>
                         ) : null,
@@ -169,8 +188,8 @@ export function IncidentEditor({
                 })}
               </ol>
               <PagePagination
-                page={historyPage}
                 last={history.data.last_page}
+                page={historyPage}
                 onChange={setHistoryPage}
               />
             </>
@@ -178,38 +197,57 @@ export function IncidentEditor({
         </>
       ) : null}
       {allowed ? (
-        <Form validationBehavior="native" onSubmit={submit} className="mt-5 space-y-4">
-          <fieldset disabled={save.isPending} className="space-y-4">
+        <Form
+          className="mt-5 grid min-w-0 gap-4"
+          id={formId}
+          validationBehavior="native"
+          validationErrors={fieldErrors}
+          onSubmit={submit}
+        >
+          <fieldset
+            className="grid min-w-0 gap-4 rounded-2xl border border-border p-4 sm:p-5"
+            disabled={save.isPending}
+          >
+            <legend className="sr-only">
+              {incident ? "Registrar seguimiento" : "Datos de la incidencia"}
+            </legend>
             {incident ? (
               <>
-                <CatalogSelect
-                  label="Siguiente estado"
-                  value={state}
-                  onChange={setState}
-                  disabled={save.isPending}
-                  items={states.map((id) => ({ id, name: incidentLabels[id] }))}
-                />
-                <TextField variant="secondary" name="accion" isRequired isDisabled={save.isPending}>
+                {states.length === 1 ? (
+                  <div className="rounded-xl bg-accent/5 p-3 text-sm">
+                    <p className="text-xs text-muted">Siguiente estado</p>
+                    <p className="mt-1 font-medium">{incidentLabels[states[0]]}</p>
+                  </div>
+                ) : (
+                  <CatalogSelect
+                    disabled={save.isPending}
+                    items={states.map((id) => ({ id, name: incidentLabels[id] }))}
+                    label="Siguiente estado"
+                    value={state}
+                    onChange={setState}
+                  />
+                )}
+                <TextField isRequired isDisabled={save.isPending} name="accion" variant="secondary">
                   <Label>Acción realizada</Label>
                   <TextArea
-                    placeholder="Ingresa acción realizada"
-                    variant="secondary"
                     maxLength={3000}
+                    placeholder="Describe qué hiciste para atender el problema."
+                    variant="secondary"
                   />
                   <FieldError />
                 </TextField>
                 {["RESUELTA", "CERRADA"].includes(state) ? (
                   <TextField
-                    variant="secondary"
-                    name="comprobacion"
                     isRequired
                     isDisabled={save.isPending}
+                    name="comprobacion"
+                    variant="secondary"
                   >
                     <Label>Comprobación del resultado</Label>
                     <TextArea
-                      placeholder="Ingresa comprobación del resultado"
-                      variant="secondary"
                       maxLength={1500}
+                      placeholder="Explica cómo verificaste que el problema quedó resuelto."
+                      variant="secondary"
                     />
                     <FieldError />
                   </TextField>
@@ -221,23 +259,31 @@ export function IncidentEditor({
                   />
                 ) : (
                   <>
-                    <CatalogSelect
-                      label="Evidencia del lote"
-                      value={evidence}
-                      onChange={setEvidence}
-                      optional
-                      emptyLabel="Sin evidencia adjunta"
-                      disabled={save.isPending || options.evidences.isPending}
-                      items={(options.evidences.data?.pages.flatMap((page) => page.data) ?? []).map(
-                        (item) => ({
-                          id: String(item.id_evidencia),
-                          name: `${item.fruto?.codigo ?? "Fruto " + item.fruto?.numero} · Inspección ${item.id_inspeccion} · Fotografía ${item.id_evidencia}`,
-                        }),
-                      )}
-                    />
+                    <details className="min-w-0 rounded-xl border border-border p-3">
+                      <summary className="cursor-pointer text-sm font-medium">
+                        Adjuntar evidencia del lote (opcional)
+                      </summary>
+                      <div className="mt-3">
+                        <CatalogSelect
+                          optional
+                          disabled={save.isPending || options.evidences.isPending}
+                          emptyLabel="Sin evidencia adjunta"
+                          items={(
+                            options.evidences.data?.pages.flatMap((page) => page.data) ?? []
+                          ).map((item) => ({
+                            id: String(item.id_evidencia),
+                            name: `${item.fruto?.codigo ?? "Fruto " + item.fruto?.numero} · Inspección ${item.id_inspeccion} · Fotografía ${item.id_evidencia}`,
+                          }))}
+                          label="Evidencia del lote"
+                          value={evidence}
+                          onChange={setEvidence}
+                        />
+                      </div>
+                    </details>
                     {options.evidences.hasNextPage ? (
                       <Button
                         isPending={options.evidences.isFetchingNextPage}
+                        type="button"
                         onPress={() => void options.evidences.fetchNextPage()}
                       >
                         Cargar más fotografías
@@ -248,35 +294,43 @@ export function IncidentEditor({
               </>
             ) : (
               <>
-                <TextField variant="secondary" name="titulo" isRequired isDisabled={save.isPending}>
+                <TextField isRequired isDisabled={save.isPending} name="titulo" variant="secondary">
                   <Label>Título</Label>
-                  <Input placeholder="Ingresa título" variant="secondary" maxLength={150} />
+                  <Input
+                    maxLength={150}
+                    placeholder="Ej. Envases dañados durante la recepción"
+                    variant="secondary"
+                  />
                   <FieldError />
                 </TextField>
                 <TextField
-                  variant="secondary"
-                  name="descripcion"
                   isRequired
                   isDisabled={save.isPending}
+                  name="descripcion"
+                  variant="secondary"
                 >
                   <Label>Descripción</Label>
                   <TextArea
-                    placeholder="Ingresa descripción"
-                    variant="secondary"
                     maxLength={3000}
+                    placeholder="Describe qué ocurrió, dónde lo observaste y cómo afecta al lote."
+                    variant="secondary"
                   />
                   <FieldError />
                 </TextField>
                 <CatalogSelect
-                  label="Gravedad"
-                  value={severity}
-                  onChange={setSeverity}
                   disabled={save.isPending}
                   items={["BAJA", "MEDIA", "ALTA", "CRITICA"].map((id) => ({
                     id,
                     name: incidentLabels[id],
                   }))}
+                  label="Gravedad"
+                  value={severity}
+                  onChange={setSeverity}
                 />
+                <p className="text-xs leading-5 text-muted">
+                  Las incidencias altas o críticas pendientes de cierre pueden bloquear la
+                  continuidad del lote. Selecciona la gravedad según el impacto real.
+                </p>
                 {options.users.isPending ? (
                   <LoadingState label="Cargando responsables" />
                 ) : options.users.isError ? (
@@ -284,19 +338,20 @@ export function IncidentEditor({
                 ) : (
                   <>
                     <Autocomplete
+                      isRequired
+                      className="min-w-0 w-full"
+                      isDisabled={save.isPending}
                       value={responsible || null}
                       onChange={(key) => setResponsible(typeof key === "string" ? key : "")}
-                      isRequired
-                      isDisabled={save.isPending}
                     >
                       <Label>Responsable</Label>
-                      <Autocomplete.Trigger>
-                        <Autocomplete.Value />
-                        <Autocomplete.Indicator />
+                      <Autocomplete.Trigger className="h-11 min-w-0 w-full">
+                        <Autocomplete.Value className="min-w-0 flex-1 truncate text-left" />
+                        <Autocomplete.Indicator className="shrink-0" />
                       </Autocomplete.Trigger>
                       <Autocomplete.Popover>
                         <Autocomplete.Filter>
-                          <SearchField variant="secondary" aria-label="Buscar responsable">
+                          <SearchField aria-label="Buscar responsable" variant="secondary">
                             <SearchField.Group>
                               <SearchField.SearchIcon />
                               <SearchField.Input placeholder="Buscar por nombre" />
@@ -321,6 +376,7 @@ export function IncidentEditor({
                     {options.users.hasNextPage ? (
                       <Button
                         isPending={options.users.isFetchingNextPage}
+                        type="button"
                         onPress={() => void options.users.fetchNextPage()}
                       >
                         Cargar más responsables
@@ -332,9 +388,11 @@ export function IncidentEditor({
             )}
           </fieldset>
           {error || save.isError ? <FormNotice message={error || save.error?.message} /> : null}
-          <Button type="submit" isPending={save.isPending}>
-            Guardar seguimiento
-          </Button>
+          <DrawerFormActions>
+            <Button form={formId} isPending={save.isPending} type="submit">
+              {incident ? "Guardar seguimiento" : "Registrar incidencia"}
+            </Button>
+          </DrawerFormActions>
         </Form>
       ) : null}
     </CreationDrawer>

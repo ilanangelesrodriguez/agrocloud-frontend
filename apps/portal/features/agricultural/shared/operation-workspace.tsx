@@ -1,8 +1,9 @@
 "use client";
 import type { ReactNode } from "react";
+
 import { useState } from "react";
 import Link from "next/link";
-import { Chip, Input, Label, TextField, Tabs } from "@heroui/react";
+import { Button, Chip, Input, Label, TextField, Tabs } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import {
   EmptyState,
@@ -13,6 +14,7 @@ import {
   StatusBadge,
   PagePagination,
 } from "@agrocloud/ui";
+
 import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
 import { canManageCompany } from "@/features/company/navigation";
 export type OperationRow<T = unknown> = {
@@ -40,19 +42,21 @@ export function OperationWorkspace({
   children: ReactNode;
 }) {
   const session = useCurrentUser();
+
   if (session.isPending) return <LoadingState label="Verificando permisos" />;
   if (session.isError) return <ErrorState error={session.error} retry={() => session.refetch()} />;
   if (!canManageCompany(session.data, permission))
     return (
       <InlineNotice
+        description="Tu cuenta no tiene permiso para consultar este módulo."
         status="warning"
         title="Acceso restringido"
-        description="Tu cuenta no tiene permiso para consultar este módulo."
       />
     );
+
   return (
-    <section className="space-y-5">
-      <PageHeader title={title} description={description} />
+    <section className="min-w-0 space-y-5">
+      <PageHeader description={description} title={title} />
       {children}
     </section>
   );
@@ -84,6 +88,7 @@ export function OperationList<T = unknown>({
     queryFn: ({ signal }) => fetchPage(page, signal),
     retry: false,
   });
+
   if (query.isPending) return <LoadingState label="Cargando operaciones" />;
   if (query.isError) return <ErrorState error={query.error} retry={() => query.refetch()} />;
   const term = search
@@ -105,11 +110,17 @@ export function OperationList<T = unknown>({
               row.status === status),
         )
       : query.data.rows;
+
   return (
-    <div className={layout !== "default" ? "space-y-4" : "paginated-content"}>
+    <div className="min-w-0 space-y-5">
       {layout !== "default" ? (
-        <>
-          <TextField variant="secondary" value={search} onChange={setSearch}>
+        <div className="grid min-w-0 gap-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+          <TextField
+            className="min-w-0 w-full"
+            value={search}
+            variant="secondary"
+            onChange={setSearch}
+          >
             <Label>
               {layout === "incident"
                 ? "Buscar incidencia en esta página"
@@ -118,7 +129,6 @@ export function OperationList<T = unknown>({
                   : "Buscar muestreo en esta página"}
             </Label>
             <Input
-              variant="secondary"
               placeholder={
                 layout === "incident"
                   ? "Título, identificador de lote o responsable"
@@ -126,9 +136,10 @@ export function OperationList<T = unknown>({
                     ? "Código de lote o número de inspección"
                     : "Código de lote o número de muestreo"
               }
+              variant="secondary"
             />
           </TextField>
-          <p className="text-xs text-muted" role="status">
+          <p className="text-xs leading-5 text-muted" role="status">
             {visible.length}{" "}
             {layout === "incident"
               ? visible.length === 1
@@ -144,32 +155,15 @@ export function OperationList<T = unknown>({
             en la página {page}. La búsqueda y los filtros se limitan a los registros cargados;
             revisa las demás páginas para consultar otros registros.
           </p>
-        </>
-      ) : null}
-      {layout === "incident" && filterStates ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {filterStates
-            .filter((state) => state.id !== "all")
-            .map((state) => (
-              <div
-                key={state.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface p-3"
-              >
-                <p className="text-xs text-muted">{state.label}</p>
-                <strong className="text-lg tabular-nums">
-                  {query.data.rows.filter((row) => row.status === state.id).length}
-                </strong>
-              </div>
-            ))}
         </div>
       ) : null}
       {layout === "inspection" || layout === "incident" ? (
         <Tabs
-          variant="secondary"
           selectedKey={status}
+          variant="secondary"
           onSelectionChange={(key) => setStatus(String(key))}
         >
-          <Tabs.ListContainer>
+          <Tabs.ListContainer className="max-w-full">
             <Tabs.List aria-label="Filtrar registros de la página">
               {(filterStates
                 ? filterStates.map((state) => [state.id, state.label])
@@ -181,6 +175,13 @@ export function OperationList<T = unknown>({
               ).map(([key, label]) => (
                 <Tabs.Tab key={key} id={key}>
                   {label}
+                  {layout === "incident" ? (
+                    <span className="ml-2 text-xs tabular-nums text-muted">
+                      {key === "all"
+                        ? query.data.rows.length
+                        : query.data.rows.filter((row) => row.status === key).length}
+                    </span>
+                  ) : null}
                   <Tabs.Indicator />
                 </Tabs.Tab>
               ))}
@@ -188,17 +189,34 @@ export function OperationList<T = unknown>({
           </Tabs.ListContainer>
         </Tabs>
       ) : null}
-      <ul className={layout !== "default" ? "grid items-start gap-4 lg:grid-cols-2" : "space-y-3"}>
+      {search || status !== "all" ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          onPress={() => {
+            setSearch("");
+            setStatus("all");
+          }}
+        >
+          Limpiar filtros
+        </Button>
+      ) : null}
+      <ul
+        className={
+          layout !== "default" ? "grid min-w-0 items-start gap-4 xl:grid-cols-2" : "space-y-3"
+        }
+      >
         {visible.map((row) => (
-          <li key={row.id} className="space-y-3 rounded-card border border-border bg-surface p-5">
+          <li
+            key={row.id}
+            className="min-w-0 space-y-3 rounded-card border border-border bg-surface p-5 [overflow-wrap:anywhere]"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <Link href={row.href} className="font-semibold text-accent">
+              <Link className="min-w-0 break-words font-semibold text-accent" href={row.href}>
                 {row.title}
               </Link>
               {layout !== "default" ? (
                 <Chip
-                  size="sm"
-                  variant="soft"
                   color={
                     row.status === "Completado" || row.status === "Validada"
                       ? "success"
@@ -206,6 +224,8 @@ export function OperationList<T = unknown>({
                         ? "accent"
                         : "default"
                   }
+                  size="sm"
+                  variant="soft"
                 >
                   {row.status}
                 </Chip>
@@ -216,10 +236,16 @@ export function OperationList<T = unknown>({
             <p className="break-words text-sm text-muted">{row.detail}</p>
             {layout !== "default" ? (
               <Link
+                className="inline-flex min-h-10 max-w-full items-center rounded-xl border border-border px-3 py-2 text-sm font-medium text-accent hover:bg-default"
                 href={row.href}
-                className="inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-sm font-medium text-accent hover:bg-default"
               >
-                {row.actionLabel ?? (layout === "incident" ? "Ver lote" : "Ver muestreo")} →
+                {row.actionLabel ??
+                  (layout === "incident"
+                    ? "Ver lote"
+                    : layout === "inspection"
+                      ? "Ver inspección"
+                      : "Ver muestreo")}{" "}
+                →
               </Link>
             ) : null}
             {row.record !== undefined && renderContent ? renderContent(row.record) : null}
@@ -229,20 +255,37 @@ export function OperationList<T = unknown>({
       {visible.length === 0 ? (
         <div className="space-y-3">
           <EmptyState
-            title={search || status !== "all" ? "No hay coincidencias en esta página" : emptyTitle}
+            action={emptyAction}
             description={
               search || status !== "all"
                 ? "Cambia los filtros o revisa las demás páginas."
-                : emptyDescription
+                : emptyDescription !==
+                    "Los nuevos registros aparecerán aquí cuando estén disponibles."
+                  ? emptyDescription
+                  : layout === "sampling"
+                    ? "El muestreo se registra desde un lote con recepción confirmada. Aquí podrás consultar las muestras y sus inspecciones."
+                    : layout === "inspection"
+                      ? "Las inspecciones se vinculan a los frutos de un muestreo. Completa la recepción y registra la muestra del lote para continuar."
+                      : emptyDescription
+            }
+            title={
+              search || status !== "all"
+                ? "No hay coincidencias en esta página"
+                : emptyTitle !== "No hay registros para esta vista"
+                  ? emptyTitle
+                  : layout === "sampling"
+                    ? "Aún no hay muestreos registrados"
+                    : layout === "inspection"
+                      ? "Aún no hay inspecciones registradas"
+                      : emptyTitle
             }
           />
-          {emptyAction}
         </div>
       ) : null}
       <PagePagination
-        page={page}
-        last={query.data.meta.last_page}
         isDisabled={query.isFetching}
+        last={query.data.meta.last_page}
+        page={page}
         onChange={setPage}
       />
     </div>

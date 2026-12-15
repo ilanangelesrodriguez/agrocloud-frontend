@@ -2,6 +2,8 @@
 
 import { Typography } from "@heroui/react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { HomeFooter } from "@/features/marketing/home/components/home-footer";
 
 import { SiteBrand } from "@/components/marketing/site-brand";
 import { useOnboardingAvailability } from "@/components/marketing/onboarding-availability";
@@ -9,6 +11,18 @@ import { portalEntryUrl } from "@/config/marketing/site";
 
 export function SiteFooter() {
   const onboardingAvailable = useOnboardingAvailability();
+  const pathname = usePathname();
+
+  if (
+    pathname === "/" ||
+    pathname === "/funcionalidades" ||
+    pathname === "/como-funciona" ||
+    pathname === "/planes" ||
+    pathname === "/contacto" ||
+    pathname === "/solicitar-acceso" ||
+    pathname === "/solicitud-recibida"
+  )
+    return <HomeFooter />;
 
   return (
     <footer className="border-t border-border bg-surface">

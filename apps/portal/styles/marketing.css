@@ -1,6 +1,6 @@
 @layer components {
   .site-container {
-    width: min(100% - 2.5rem, 1200px);
+    width: min(100% - clamp(2rem, 5vw, 3rem), 1200px);
     margin-inline: auto;
   }
 
@@ -28,6 +28,8 @@
   /* Conserva la semántica de enlace Next.js para la navegación. */
   .site-button {
     display: inline-flex;
+    max-width: 100%;
+    min-width: 0;
     min-height: 46px;
     align-items: center;
     justify-content: center;
@@ -47,6 +49,11 @@
 
   .site-button:hover {
     transform: translateY(-1px);
+  }
+
+  .site-button > svg,
+  .site-text-link > svg {
+    flex-shrink: 0;
   }
 
   .site-button:focus-visible,
@@ -98,6 +105,7 @@
 
   .site-text-link {
     display: inline-flex;
+    max-width: 100%;
     align-items: center;
     gap: 0.4rem;
     color: var(--accent);

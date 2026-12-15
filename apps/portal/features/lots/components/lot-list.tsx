@@ -1,14 +1,16 @@
 "use client";
 
 import { Tabs } from "@heroui/react";
-import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
-import { canManageCompany } from "@/features/company/navigation";
 import { useState } from "react";
 import { ErrorState, LoadingState } from "@agrocloud/ui";
 
+import { useLotsPage } from "../hooks";
+import { lotStatusLabel } from "../status-label";
+
+import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
+import { canManageCompany } from "@/features/company/navigation";
 import { RecordList } from "@/features/agricultural/shared/record-list";
 import { ListToolbar } from "@/features/agricultural/shared/list-toolbar";
-import { useLotsPage } from "../hooks";
 
 function normalize(value: string) {
   return value
@@ -23,6 +25,7 @@ export function LotList() {
   const [status, setStatus] = useState("");
   const { data: actor } = useCurrentUser();
   const query = useLotsPage(page, status);
+
   function changeStatus(next: string) {
     setStatus(next === "all" ? "" : next);
     setPage(1);
@@ -40,13 +43,13 @@ export function LotList() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-5">
       <Tabs
-        variant="secondary"
         selectedKey={status || "all"}
+        variant="secondary"
         onSelectionChange={(key) => changeStatus(String(key))}
       >
-        <Tabs.ListContainer>
+        <Tabs.ListContainer className="max-w-full">
           <Tabs.List aria-label="Estado de los lotes">
             {[
               ["all", "Todos"],
@@ -65,7 +68,7 @@ export function LotList() {
               status,
             ) ? (
               <Tabs.Tab id={status}>
-                {status.replaceAll("_", " ")}
+                {lotStatusLabel(status)}
                 <Tabs.Indicator />
               </Tabs.Tab>
             ) : null}
@@ -75,13 +78,13 @@ export function LotList() {
       <ListToolbar
         serverStatus
         placeholder="Código, producto, variedad o productor"
-        search={search}
-        onSearchChange={setSearch}
-        status={status}
-        onStatusChange={changeStatus}
-        statuses={available.map((value) => ({ value, label: value.replaceAll("_", " ") }))}
-        onRefresh={() => void query.refetch()}
         refreshing={query.isFetching}
+        search={search}
+        status={status}
+        statuses={available.map((value) => ({ value, label: lotStatusLabel(value) }))}
+        onRefresh={() => void query.refetch()}
+        onSearchChange={setSearch}
+        onStatusChange={changeStatus}
       />
       {query.isPending ? (
         <LoadingState label="Cargando lotes" />
@@ -89,11 +92,10 @@ export function LotList() {
         <ErrorState error={query.error} retry={() => void query.refetch()} />
       ) : (
         <RecordList
-          resource="lots"
-          page={page}
-          last={query.data.meta.last_page}
-          onPageChange={setPage}
           filtered={Boolean(term || status)}
+          last={query.data.meta.last_page}
+          page={page}
+          resource="lots"
           rows={query.data.data
             .filter((row) => {
               const values = [
@@ -102,6 +104,7 @@ export function LotList() {
                 row.variedad ?? "",
                 row.productor?.nombre_razon_social ?? "",
               ];
+
               return normalize(values.join(" ")).includes(term);
             })
             .map((row) => ({
@@ -129,7 +132,7 @@ export function LotList() {
                       ? { label: "Confirmar recepción", href: `/lots/${row.id_lote}/reception` }
                       : undefined,
               status: {
-                label: row.estado.replaceAll("_", " "),
+                label: lotStatusLabel(row.estado),
                 tone: (row.estado === "RECIBIDO"
                   ? "success"
                   : row.estado === "PENDIENTE_RECEPCION"
@@ -137,6 +140,7 @@ export function LotList() {
                     : "neutral") as "success" | "warning" | "neutral",
               },
             }))}
+          onPageChange={setPage}
         />
       )}
     </div>

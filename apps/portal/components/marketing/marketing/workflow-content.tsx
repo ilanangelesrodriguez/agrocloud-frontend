@@ -1,11 +1,25 @@
 "use client";
 
-import { Button, Chip, Typography } from "@heroui/react";
-import { AnimatePresence, motion } from "motion/react";
-import { FiArrowLeft, FiArrowRight, FiCheck, FiUsers } from "react-icons/fi";
+import Link from "next/link";
+import { useState } from "react";
+import { Typography } from "@heroui/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  FiArrowRight,
+  FiArrowUpRight,
+  FiUsers,
+  FiPackage,
+  FiTruck,
+  FiLayers,
+  FiCamera,
+  FiSearch,
+  FiFileText,
+  FiShield,
+} from "react-icons/fi";
 
-import { PageHero, CallToAction } from "@/components/marketing/marketing";
-import { useMarketingAutoStep } from "@/components/marketing/use-marketing-auto-step";
+import { MarketingBackdrop } from "./marketing-backdrop";
+import { useOnboardingAvailability } from "@/components/marketing/onboarding-availability";
+import styles from "./workflow.module.css";
 
 type Step = { n: string; t: string; d: string; tag?: string };
 
@@ -49,25 +63,93 @@ const steps: Step[] = [
   },
 ];
 
-const roles = ["Recepción", "Inspección", "Supervisión", "Producción", "Administración"];
+const roles = [
+  { name: "Recepción", text: "Ingreso y registro de los lotes.", icon: FiTruck },
+  { name: "Inspección", text: "Evaluación y captura de evidencias.", icon: FiCamera },
+  { name: "Supervisión", text: "Seguimiento del proceso de calidad.", icon: FiSearch },
+  { name: "Producción", text: "Consulta del avance operativo.", icon: FiPackage },
+  { name: "Administración", text: "Usuarios y permisos de la empresa.", icon: FiShield },
+];
+const stepIcons = [FiPackage, FiTruck, FiLayers, FiCamera, FiSearch, FiFileText, FiLayers];
+const shortTitles = [
+  "Origen",
+  "Recepción",
+  "Muestreo",
+  "Inspección",
+  "IA asistida",
+  "Dictamen",
+  "Trazabilidad",
+];
+const linkedRecords = [
+  ["Productor", "Identificación del lote"],
+  ["Ingreso de carga", "Recepción del lote"],
+  ["Procedimiento", "Muestras del lote"],
+  ["Fotografías", "Observaciones", "Incidencias"],
+  ["Detecciones", "Validación del inspector"],
+  ["Decisión de calidad", "Personal autorizado"],
+  ["Historial", "Registros por etapa"],
+];
 
 export function WorkflowContent() {
-  const {
-    ref: autoStepRef,
-    active,
-    selectStep,
-    reduceMotion,
-  } = useMarketingAutoStep(steps.length, 4800);
+  const [active, selectStep] = useState(0);
+  const reduceMotion = useReducedMotion();
   const current = steps[active];
+  const CurrentIcon = stepIcons[active];
+  const onboardingAvailable = useOnboardingAvailability();
 
   return (
-    <>
-      <PageHero
-        description="Cada etapa se relaciona con el expediente del lote. No necesitas perder el contexto entre registros, evidencias y revisiones."
-        eyebrow="El proceso AgroCloud"
-        title="Del origen al dictamen, paso a paso"
-      />
-      <section className="site-section site-section-first">
+    <div className={styles.page}>
+      <section className={styles.hero}>
+        <MarketingBackdrop />
+        <div className={`site-container ${styles.heroLayout}`}>
+          <div className="relative min-w-0 space-y-5">
+            <p className={styles.eyebrow}>El proceso AgroCloud</p>
+            <h1>
+              Del origen al dictamen.
+              <br />
+              <span className="text-accent">Cada etapa, conectada.</span>
+            </h1>
+            <p className="max-w-xl text-base leading-7 text-muted">
+              Sigue el recorrido de un lote sin perder el contexto entre registros, evidencias y
+              decisiones de calidad.
+            </p>
+            <Link className="site-button site-button-primary w-full sm:w-auto" href="#recorrido">
+              Explorar el recorrido
+              <FiArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          </div>
+          <div className={styles.heroSummary}>
+            <p className={styles.eyebrow}>Un flujo de trabajo conectado</p>
+            <div>
+              <h2>
+                Siete etapas.
+                <br />
+                Un mismo historial.
+              </h2>
+              <p className="mt-3 text-sm leading-7 text-muted">
+                Desde el registro del productor hasta la consulta de trazabilidad.
+              </p>
+            </div>
+            <div className={styles.summaryFlow}>
+              {[
+                { icon: FiPackage, label: "Registra" },
+                { icon: FiCamera, label: "Revisa" },
+                { icon: FiShield, label: "Decide" },
+              ].map(({ icon: Icon, label }) => (
+                <span key={label}>
+                  <Icon aria-hidden="true" className="size-5" />
+                  {label}
+                </span>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 border-t border-border pt-4 text-xs text-accent">
+              <FiShield aria-hidden="true" className="size-4 shrink-0" />
+              El dictamen siempre requiere criterio humano.
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="recorrido" className={styles.section}>
         <div className="site-container space-y-8">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div className="max-w-2xl">
@@ -78,52 +160,42 @@ export function WorkflowContent() {
                 Siete etapas, un mismo historial
               </h2>
               <p className="mt-2 text-sm leading-7 text-muted">
-                Explora cada paso de forma interactiva mientras el recorrido avanza automáticamente.
+                Selecciona una etapa para conocer qué se registra y cómo se relaciona con el lote.
               </p>
             </div>
           </div>
 
-          <div
-            ref={autoStepRef}
-            className="grid gap-6 rounded-[2rem] border border-brand-600/15 bg-surface p-4 shadow-lg shadow-brand-700/5 sm:p-6 lg:grid-cols-[.95fr_1.05fr] lg:gap-8 lg:p-8"
-          >
+          <div className={styles.explorer}>
             <nav aria-label="Etapas del proceso" className="min-w-0">
-              <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+              <ol className={styles.stepList}>
                 {steps.map((step, index) => {
                   const selected = active === index;
-                  const completed = index < active;
                   return (
                     <li key={step.n}>
                       <button
                         aria-current={selected ? "step" : undefined}
-                        className={`group flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left transition-[background-color,border-color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                          selected
-                            ? "border-brand-600/35 bg-brand-50/70 shadow-sm dark:bg-brand-700/20"
-                            : "border-transparent hover:border-brand-600/20 hover:bg-surface-secondary"
-                        }`}
+                        aria-controls="workflow-detail"
+                        id={`workflow-step-${step.n}`}
+                        className={styles.stepButton}
                         type="button"
                         onClick={() => selectStep(index)}
                       >
                         <span
                           className={`grid size-9 shrink-0 place-items-center rounded-xl text-sm font-bold tabular-nums transition-colors ${
-                            selected
-                              ? "bg-brand-700 text-white"
-                              : completed
-                                ? "bg-brand-600/15 text-accent"
-                                : "bg-surface-secondary text-muted"
+                            selected ? "bg-brand-700 text-white" : "bg-surface-secondary text-muted"
                           }`}
                         >
-                          {completed ? <FiCheck aria-hidden="true" /> : step.n}
+                          {step.n}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span
-                            className={`block text-sm font-semibold ${selected ? "text-accent" : "text-foreground"}`}
-                          >
-                            {step.t}
-                          </span>
+                          <span className={styles.mobileStepTitle}>{shortTitles[index]}</span>
+                          <span className={styles.fullStepTitle}>{step.t}</span>
                         </span>
                         {selected ? (
-                          <span aria-hidden="true" className="size-2 rounded-full bg-brand-600" />
+                          <FiArrowRight
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-accent"
+                          />
                         ) : null}
                       </button>
                     </li>
@@ -132,22 +204,21 @@ export function WorkflowContent() {
               </ol>
             </nav>
 
-            <div className="flex min-h-[340px] min-w-0 flex-col justify-between overflow-hidden rounded-[1.5rem] bg-gradient-to-br from-[#11553E] to-[#103D35] p-5 text-white sm:p-7 lg:min-h-[410px]">
-              <div className="flex items-center justify-between gap-3">
+            <div
+              className={styles.detail}
+              id="workflow-detail"
+              role="region"
+              aria-labelledby={`workflow-step-${current.n}`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-xs font-medium tracking-wide text-[#C5E8D8]">
                   ETAPA {current.n} DE 07
                 </span>
-                {current.tag ? (
-                  <Chip color="accent" size="sm" variant="soft">
-                    {current.tag}
-                  </Chip>
-                ) : (
-                  <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/80">
-                    Proceso conectado
-                  </span>
-                )}
+                <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] leading-5 text-white/85">
+                  {current.tag ?? "Proceso conectado"}
+                </span>
               </div>
-              <div className="my-8 min-h-[150px]">
+              <div className={styles.detailBody}>
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={current.n}
@@ -157,7 +228,7 @@ export function WorkflowContent() {
                     transition={{ duration: reduceMotion ? 0 : 0.28 }}
                   >
                     <span className="mb-4 grid size-12 place-items-center rounded-2xl bg-white/10 text-[#B7F5A2]">
-                      <FiCheck aria-hidden="true" className="size-6" />
+                      <CurrentIcon aria-hidden="true" className="size-6" />
                     </span>
                     <Typography.Heading
                       className="text-2xl font-semibold text-white sm:text-3xl"
@@ -168,6 +239,21 @@ export function WorkflowContent() {
                     <Typography.Paragraph className="mt-4 max-w-lg text-sm leading-7 text-[#D4EDE2] sm:text-base">
                       {current.d}
                     </Typography.Paragraph>
+                    <div className={styles.linkedRecords}>
+                      <p className="text-[11px] font-medium uppercase tracking-wider text-white/65">
+                        Información vinculada
+                      </p>
+                      <ul className="mt-3 flex flex-wrap gap-2">
+                        {linkedRecords[active].map((record) => (
+                          <li
+                            key={record}
+                            className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs leading-5 text-white/90"
+                          >
+                            {record}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   </motion.div>
                 </AnimatePresence>
               </div>
@@ -187,25 +273,11 @@ export function WorkflowContent() {
                     </span>
                   ))}
                 </div>
-                <div className="flex items-center justify-between gap-3">
-                  <Button
-                    aria-label="Etapa anterior"
-                    isDisabled={active === 0}
-                    variant="secondary"
-                    onPress={() => selectStep(active - 1)}
-                  >
-                    <FiArrowLeft aria-hidden="true" /> Anterior
-                  </Button>
-                  <span className="text-xs text-white/75" aria-live="polite">
-                    {active + 1} de {steps.length}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] leading-5 text-white/65">
+                  <span>
+                    Etapa {active + 1} de {steps.length}
                   </span>
-                  <Button
-                    aria-label="Etapa siguiente"
-                    variant="secondary"
-                    onPress={() => selectStep((active + 1) % steps.length)}
-                  >
-                    Siguiente <FiArrowRight aria-hidden="true" />
-                  </Button>
+                  <span>Explora cada etapa a tu ritmo.</span>
                 </div>
               </div>
             </div>
@@ -213,8 +285,8 @@ export function WorkflowContent() {
         </div>
       </section>
 
-      <section className="border-y border-border bg-surface py-12">
-        <div className="site-container max-w-4xl rounded-2xl border border-brand-600/20 bg-background p-6 shadow-sm shadow-brand-700/5 sm:p-8">
+      <section className={styles.rolesSection}>
+        <div className="site-container">
           <div className="flex items-center gap-3">
             <span
               aria-hidden="true"
@@ -226,21 +298,59 @@ export function WorkflowContent() {
               Roles y responsabilidades
             </Typography.Heading>
           </div>
-          <Typography.Paragraph className="mt-4 text-sm leading-8 text-muted">
+          <Typography.Paragraph className="mt-4 max-w-3xl text-sm leading-7 text-muted">
             Recepción, inspección, supervisión, producción y administración participan en diferentes
             etapas. La plataforma determina las operaciones disponibles según los permisos del
             usuario y su empresa.
           </Typography.Paragraph>
-          <div aria-hidden="true" className="mt-5 flex flex-wrap gap-2">
-            {roles.map((role) => (
-              <Chip key={role} color="accent" size="sm" variant="soft">
-                {role}
-              </Chip>
+          <ul className={styles.rolesGrid}>
+            {roles.map(({ name, text, icon: Icon }) => (
+              <li key={name} className={styles.roleCard}>
+                <Icon aria-hidden="true" className="size-5 text-accent" />
+                <h3 className="mt-3">{name}</h3>
+                <p className="mt-2 text-xs leading-6 text-muted">{text}</p>
+              </li>
             ))}
+          </ul>
+        </div>
+      </section>
+      <section className={`site-container ${styles.closing}`}>
+        <div className={styles.cta}>
+          <div>
+            <p className={styles.eyebrow}>De la información a la acción</p>
+            <h2 className="mt-3">Conecta este recorrido con tu operación.</h2>
+            <p className="mt-4 max-w-xl text-sm leading-7 text-white/80">
+              Compara las modalidades de acceso y solicita la incorporación de tu empresa. Cada
+              cuenta requiere revisión antes de su activación.
+            </p>
+          </div>
+          <div className="flex min-w-0 flex-col gap-3">
+            <Link
+              className="site-button w-full bg-white text-[#104C37] hover:bg-[#E7F9EB]"
+              href={onboardingAvailable ? "/solicitar-acceso" : "/planes"}
+            >
+              {onboardingAvailable ? "Solicitar acceso" : "Explorar planes"}
+              <FiArrowUpRight aria-hidden="true" className="size-4" />
+            </Link>
+            {onboardingAvailable ? (
+              <Link
+                className="inline-flex min-h-11 items-center justify-center gap-2 text-sm font-medium text-white hover:underline"
+                href="/planes"
+              >
+                Comparar planes
+                <FiArrowRight aria-hidden="true" className="size-4" />
+              </Link>
+            ) : (
+              <p className="text-xs leading-6 text-white/80">
+                Las solicitudes están temporalmente deshabilitadas.
+              </p>
+            )}
+            <p className="text-center text-xs leading-6 text-white/70">
+              Elegir un plan no genera cobros.
+            </p>
           </div>
         </div>
       </section>
-      <CallToAction />
-    </>
+    </div>
   );
 }

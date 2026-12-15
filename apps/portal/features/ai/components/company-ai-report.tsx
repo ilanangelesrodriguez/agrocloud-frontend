@@ -3,8 +3,18 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { Button, Tabs } from "@heroui/react";
 import Link from "next/link";
 import { ErrorState, InlineNotice, LoadingState } from "@agrocloud/ui";
-import { OperationWorkspace } from "@/features/agricultural/shared/operation-workspace";
-import { ReportFilters, useAnalysisFilter } from "@/features/reports/components/report-filters";
+
+import { companyAiProducers } from "../schema";
+import { canReadModel } from "../policy";
+import { companyOverview, companyClasses, companyDaily, companyModels } from "../schema";
+import { useCompanyAi } from "../hooks";
+
+import { displayClass } from "./ai-shared";
+import { ModelPanel } from "./model-panel";
+import { EvaluationPanel } from "./evaluation-panel";
+
+import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
+import { bffRequest } from "@/lib/api/bff-client";
 import {
   ReportBars,
   ReportChartCard,
@@ -13,21 +23,14 @@ import {
   ReportEmptyState,
   ReportMetricCard,
 } from "@/features/reports/components/report-visuals";
-import { bffRequest } from "@/lib/api/bff-client";
-import { companyAiProducers } from "../schema";
-import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
-import { canReadModel } from "../policy";
-import { companyOverview, companyClasses, companyDaily, companyModels } from "../schema";
-import { useCompanyAi } from "../hooks";
-import { displayClass } from "./ai-shared";
-import { ModelPanel } from "./model-panel";
-import { EvaluationPanel } from "./evaluation-panel";
+import { ReportFilters, useAnalysisFilter } from "@/features/reports/components/report-filters";
+import { OperationWorkspace } from "@/features/agricultural/shared/operation-workspace";
 export function CompanyAiReport() {
   return (
     <OperationWorkspace
-      title="Inteligencia artificial · Mi empresa"
       description="Procesamiento de evidencias, detecciones propuestas y revisión humana de tu empresa."
       permission="ia.reportes.ver"
+      title="Inteligencia artificial · Mi empresa"
     >
       <CompanyAiContent />
     </OperationWorkspace>
@@ -35,10 +38,12 @@ export function CompanyAiReport() {
 }
 function CompanyAiContent() {
   const { data: actor } = useCurrentUser();
+
   if (!canReadModel(actor)) return <CompanyResults />;
+
   return (
-    <Tabs variant="secondary" defaultSelectedKey="results" className="space-y-5">
-      <Tabs.ListContainer>
+    <Tabs className="min-w-0 space-y-5" defaultSelectedKey="results" variant="secondary">
+      <Tabs.ListContainer className="max-w-full">
         <Tabs.List aria-label="Análisis de inteligencia artificial">
           <Tabs.Tab id="results">
             Resultados de mi empresa
@@ -90,27 +95,28 @@ function CompanyResults() {
   });
   const options = producers.data?.pages.flatMap((page) => page.data) ?? [];
   const canReview = actor?.permissions.includes("inspecciones.ver");
+
   return (
     <section className="space-y-6">
       <ReportFilters
         key={revision}
+        busy={overview.isFetching}
         filter={filter}
-        onApply={apply}
-        producers={options.map((item) => ({
-          id: String(item.id_productor),
-          name: item.nombre_razon_social,
-        }))}
         models={(models.data?.data ?? []).map((item) => ({
           id: item.model_id,
           name: item.model_id,
         }))}
-        busy={overview.isFetching}
+        producers={options.map((item) => ({
+          id: String(item.id_productor),
+          name: item.nombre_razon_social,
+        }))}
+        onApply={apply}
       >
         {producers.hasNextPage ? (
           <Button
+            isPending={producers.isFetchingNextPage}
             size="sm"
             variant="tertiary"
-            isPending={producers.isFetchingNextPage}
             onPress={() => void producers.fetchNextPage()}
           >
             Cargar más productores
@@ -146,13 +152,13 @@ function CompanyResults() {
           {overview.data.data.failed > 0 ? (
             <section className="space-y-3 rounded-2xl border border-warning/40 bg-warning/5 p-5">
               <InlineNotice
+                description="Revisa las evidencias afectadas antes de decidir si corresponde reintentar el análisis o continuar manualmente."
                 status="warning"
                 title={
                   overview.data.data.failed === 1
                     ? "1 evidencia con error IA"
                     : overview.data.data.failed + " evidencias con error IA"
                 }
-                description="Revisa las evidencias afectadas antes de decidir si corresponde reintentar el análisis o continuar manualmente."
               />
               {canReview ? (
                 <Link
@@ -168,9 +174,9 @@ function CompanyResults() {
           )}
           <div className="grid items-start gap-4 lg:grid-cols-[1fr_2fr]">
             <ReportMetricCard
+              description="Propuestas individuales generadas por IA; requieren interpretación y validación humana."
               title="Detecciones propuestas"
               value={overview.data.data.detections}
-              description="Propuestas individuales generadas por IA; requieren interpretación y validación humana."
             />
             <section className="space-y-4 rounded-2xl border border-accent/30 bg-accent/5 p-5 sm:p-6">
               <h2 className="font-semibold">Revisión humana pendiente</h2>
@@ -196,30 +202,30 @@ function CompanyResults() {
           </div>
           <div className="grid items-start gap-4 lg:grid-cols-2">
             <ReportDistribution
-              title="Validación humana de propuestas"
+              emptyText="Sin detecciones propuestas para revisar en este periodo."
               rows={[
                 { label: "Confirmadas", value: overview.data.data.confirmed },
                 { label: "Descartadas", value: overview.data.data.discarded },
                 { label: "Pendientes", value: overview.data.data.pending },
               ]}
-              emptyText="Sin detecciones propuestas para revisar en este periodo."
+              title="Validación humana de propuestas"
             />
             <ReportBars
-              title="Evidencias por estado de procesamiento"
-              sort={false}
               rows={[
                 { label: "Analizadas", value: overview.data.data.analyzed },
                 { label: "En cola o proceso", value: overview.data.data.processing },
                 { label: "Con error IA", value: overview.data.data.failed },
               ]}
+              sort={false}
+              title="Evidencias por estado de procesamiento"
             />
           </div>
         </>
       )}
       <InlineNotice
+        description="Confirmar propuestas no demuestra precisión, recall ni mAP. No hay anotaciones sistemáticas de los objetos que el modelo pudo omitir."
         status="accent"
         title="La validación humana no es una evaluación científica"
-        description="Confirmar propuestas no demuestra precisión, recall ni mAP. No hay anotaciones sistemáticas de los objetos que el modelo pudo omitir."
       />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         {classes.isPending ? (
@@ -228,11 +234,11 @@ function CompanyResults() {
           <ErrorState error={classes.error} retry={() => classes.refetch()} />
         ) : (
           <ReportBars
-            title="Detecciones propuestas por clase"
             rows={classes.data.data.map((item) => ({
               label: displayClass(item.class_name),
               value: item.detections,
             }))}
+            title="Detecciones propuestas por clase"
           />
         )}
         {daily.isPending ? (
@@ -241,11 +247,11 @@ function CompanyResults() {
           <ErrorState error={daily.error} retry={() => daily.refetch()} />
         ) : (
           <ReportBars
-            title="Evidencias analizadas por día (UTC)"
-            sort={false}
             rows={[...daily.data.data]
               .sort((a, b) => a.day.localeCompare(b.day))
               .map((item) => ({ label: formatDay(item.day), value: item.analyzed }))}
+            sort={false}
+            title="Evidencias analizadas por día (UTC)"
           />
         )}
       </div>
@@ -256,6 +262,7 @@ function CompanyResults() {
               <ul className="space-y-4">
                 {classes.data.data.map((item) => {
                   const total = item.confirmed + item.discarded + item.pending;
+
                   return (
                     <li key={item.class_name}>
                       <h3 className="text-sm font-medium">{displayClass(item.class_name)}</h3>
@@ -288,7 +295,6 @@ function CompanyResults() {
             )}
           </ReportChartCard>
           <ReportDataTable
-            title="Revisión por clase"
             columns={["Clase", "Propuestas", "Confirmadas", "Descartadas", "Pendientes"]}
             rows={classes.data.data.map((item) => ({
               id: item.class_name,
@@ -300,6 +306,7 @@ function CompanyResults() {
                 item.pending,
               ],
             }))}
+            title="Revisión por clase"
           />
         </>
       ) : null}
@@ -308,6 +315,7 @@ function CompanyResults() {
 }
 function formatDay(day: string) {
   const date = new Date(day + "T00:00:00Z");
+
   return Number.isNaN(date.getTime())
     ? day
     : new Intl.DateTimeFormat("es-PE", {

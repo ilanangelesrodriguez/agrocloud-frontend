@@ -1,0 +1,252 @@
+.page {
+  overflow-x: clip;
+}
+
+@media (max-width: 767px) {
+  .page .heroLayout {
+    padding-block: 1.5rem 1.75rem;
+    gap: 1.25rem;
+  }
+  .page .heroNote {
+    padding: 1rem;
+    gap: 0.75rem;
+    border-radius: 1rem;
+  }
+  .page .heroNote > .icon {
+    display: none;
+  }
+  .page .heroNote h2 {
+    font-size: 1rem;
+  }
+  .page .section {
+    padding-block: 1.5rem;
+  }
+  .page .singleLayout {
+    gap: 1rem;
+  }
+  .page .planCard {
+    border-radius: 1rem;
+    box-shadow: none;
+  }
+  .page .planCard h2 {
+    font-size: 1.25rem;
+  }
+  .page .helpCard,
+  .page .onboarding {
+    padding: 1rem;
+    border-radius: 1rem;
+  }
+  .page .onboarding {
+    margin-top: 1rem;
+  }
+  .page .smallHeading {
+    font-size: 1rem;
+  }
+  .page .closing {
+    padding-bottom: 1.75rem;
+  }
+  .page .cta {
+    padding: 1.25rem;
+    gap: 1.25rem;
+    border-radius: 1.125rem;
+  }
+}
+
+.page h1,
+.page h2,
+.page h3 {
+  color: var(--foreground);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  overflow-wrap: break-word;
+}
+
+.page h1 {
+  max-width: 24ch;
+  font-size: clamp(1.875rem, 1.15rem + 2.8vw, 3rem);
+  line-height: 1.16;
+  text-wrap: balance;
+}
+
+.page h2 {
+  font-size: clamp(1.5rem, 1.1rem + 1.5vw, 2.125rem);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.page h3 {
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+
+.eyebrow {
+  color: var(--accent);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.7;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background:
+    radial-gradient(
+      ellipse at top left,
+      color-mix(in srgb, var(--accent) 8%, transparent),
+      transparent 65%
+    ),
+    var(--background);
+}
+
+.heroLayout {
+  position: relative;
+  display: grid;
+  align-items: center;
+  gap: 2rem;
+  padding-block: clamp(2rem, 4vw, 3rem);
+}
+
+.heroNote,
+.helpCard {
+  min-width: 0;
+  padding: clamp(1.25rem, 2.5vw, 1.75rem);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--surface);
+}
+
+.heroNote {
+  display: grid;
+  gap: 1rem;
+}
+
+.heroNote h2,
+.page .smallHeading {
+  font-size: 1.125rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.icon {
+  display: grid;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--border));
+  border-radius: 0.875rem;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  color: var(--accent);
+}
+
+.section {
+  padding-block: clamp(2rem, 4vw, 3rem);
+  scroll-margin-top: 6rem;
+}
+
+.singleLayout {
+  display: grid;
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.singleLayout aside h2,
+.planCard h2 {
+  font-size: clamp(1.125rem, 1rem + 0.7vw, 1.5rem);
+  line-height: 1.35;
+}
+
+.planCard {
+  border-radius: 1.25rem;
+}
+
+.price {
+  margin-top: 0.25rem;
+  color: var(--accent);
+  font-size: clamp(2rem, 1.5rem + 2vw, 2.5rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+.onboarding {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  padding: clamp(1.25rem, 2.5vw, 1.75rem);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--surface);
+}
+
+.closing {
+  padding-bottom: clamp(2.5rem, 5vw, 4rem);
+}
+
+.cta {
+  display: grid;
+  align-items: center;
+  gap: 2rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border: 1px solid rgb(183 230 207 / 15%);
+  border-radius: 1.5rem;
+  background: linear-gradient(120deg, #104b38, #103b33);
+}
+
+.cta h2 {
+  color: white;
+}
+
+.cta .eyebrow {
+  color: #b7e6cf;
+}
+
+@media (min-width: 640px) {
+  .onboarding {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .heroLayout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+    gap: 3rem;
+  }
+
+  .singleLayout {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 1.5rem;
+  }
+
+  .cta {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr);
+    gap: 3rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .page :global(.site-button) {
+    min-height: 2.875rem;
+    padding-inline: 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+}
+
+@media (max-width: 359px) {
+  .metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

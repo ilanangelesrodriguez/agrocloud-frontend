@@ -18,7 +18,7 @@ export function RepresentativeFields({ control, errors }: Props) {
       step="02 / Representante"
       title="Persona de contacto"
     >
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-5 md:grid-cols-2">
         <AccessTextField
           autoComplete="given-name"
           control={control}
@@ -49,6 +49,7 @@ export function RepresentativeFields({ control, errors }: Props) {
           type="email"
         />
         <AccessTextField
+          autoComplete="tel"
           control={control}
           errors={errors}
           inputMode="tel"

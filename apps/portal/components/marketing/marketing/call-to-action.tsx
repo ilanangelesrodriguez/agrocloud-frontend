@@ -20,12 +20,12 @@ export function CallToAction({
   return (
     <section className="site-container py-14 sm:py-20">
       <Reveal
-        className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#104C37] to-[#0F523C] px-7 py-10 text-white shadow-lg shadow-brand-700/15 sm:px-12 sm:py-14 lg:px-16"
+        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#104C37] to-[#0F523C] px-5 py-8 text-white shadow-lg shadow-brand-700/15 sm:rounded-[2rem] sm:px-10 sm:py-14 lg:px-12"
         viewport
       >
         <MarketingBackdrop />
-        <div className="relative flex flex-col items-start justify-between gap-7 lg:flex-row lg:items-center">
-          <div className="max-w-2xl">
+        <div className="relative flex flex-col items-start justify-between gap-7 xl:flex-row xl:items-center">
+          <div className="min-w-0 max-w-2xl">
             <Typography.Paragraph
               className="font-bold uppercase tracking-[0.2em] text-[#A5E9BE]"
               size="xs"
@@ -46,7 +46,7 @@ export function CallToAction({
             ) : null}
           </div>
           <Link
-            className="site-button shrink-0 bg-white text-[#104C37] shadow-lg shadow-black/10 hover:bg-[#E7F9EB]"
+            className="site-button w-full bg-white text-[#104C37] shadow-lg shadow-black/10 hover:bg-[#E7F9EB] sm:w-auto xl:shrink-0"
             href={onboardingAvailable ? "/solicitar-acceso" : "/planes"}
           >
             {onboardingAvailable ? button : "Explorar planes"}

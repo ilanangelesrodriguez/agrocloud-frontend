@@ -1,16 +1,13 @@
 "use client";
 
+import type { UserPolicy } from "../policy";
+
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Avatar, Button, Table, Dropdown, Label } from "@heroui/react";
+import { Avatar, Button, Table, Dropdown, Label, Tooltip } from "@heroui/react";
 import { FiPlus, FiMoreHorizontal } from "react-icons/fi";
 import { useQueries } from "@tanstack/react-query";
-import { getCompany } from "@/features/admin/companies/api";
-import { AdminFilterBar, matchesSearch } from "@/features/admin/components/admin-filter-bar";
-import { CatalogSelect } from "@/features/company/agricultural/components/catalog-select";
-import { CreationDrawer } from "@/components/creation-drawer";
-import { SharedUserForm } from "./user-form";
 import {
   EmptyState,
   LoadingState,
@@ -20,9 +17,16 @@ import {
   PagePagination,
   InlineNotice,
 } from "@agrocloud/ui";
-import type { UserPolicy } from "../policy";
-import { useUsersPage } from "../hooks";
+
+import { useUsersPage, useUserRoleOptions } from "../hooks";
+
+import { SharedUserForm } from "./user-form";
 import { userStatus, userTone } from "./user-status";
+
+import { getCompany } from "@/features/admin/companies/api";
+import { AdminFilterBar, matchesSearch } from "@/features/admin/components/admin-filter-bar";
+import { CatalogSelect } from "@/features/company/agricultural/components/catalog-select";
+import { CreationDrawer } from "@/components/creation-drawer";
 
 export function SharedUsersList({
   policy,
@@ -37,6 +41,7 @@ export function SharedUsersList({
   const [saving, setSaving] = useState(false);
   const { scope, base } = policy;
   const users = useUsersPage(scope, policy.canRead, page);
+  const roles = useUserRoleOptions(scope, policy.canRead);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [role, setRole] = useState("");
@@ -75,14 +80,18 @@ export function SharedUsersList({
       (!companyFilter || String(user.id_empresa) === companyFilter),
   );
   const roleOptions = Array.from(
-    new Map(
-      (users.data?.data ?? []).flatMap((user) =>
+    new Map([
+      ...(roles.data?.data ?? []).map(
+        (item) => [item.codigo, { id: item.codigo, name: item.nombre }] as const,
+      ),
+      ...(users.data?.data ?? []).flatMap((user) =>
         user.rol
           ? [[user.rol.codigo, { id: user.rol.codigo, name: user.rol.nombre }] as const]
           : [],
       ),
-    ).values(),
+    ]).values(),
   );
+
   function setOpen(open: boolean) {
     setInviting(open);
     if (!open && initialCreate) router.replace(base);
@@ -91,31 +100,29 @@ export function SharedUsersList({
   if (!policy.canRead) {
     return (
       <InlineNotice
-        title="Acceso restringido"
-        status="warning"
         description="No tienes permiso para consultar usuarios."
+        status="warning"
+        title="Acceso restringido"
       />
     );
   }
 
   return (
-    <section className="space-y-4">
+    <section className="min-w-0 space-y-4">
       <PageHeader
-        title={policy.title}
-        description="Gestiona los accesos, las invitaciones y los roles de tu equipo."
         actions={
           policy.canInvite ? (
             <CreationDrawer
-              open={inviting}
-              onOpenChange={setOpen}
               busy={saving}
-              title="Invitar usuario"
               description="Enviaremos un enlace para que active su cuenta y defina su contraseña."
+              open={inviting}
+              title="Invitar usuario"
               trigger={
                 <Button variant="primary" onPress={() => setInviting(true)}>
                   <FiPlus aria-hidden="true" /> Invitar usuario
                 </Button>
               }
+              onOpenChange={setOpen}
             >
               <SharedUserForm
                 policy={policy}
@@ -128,44 +135,55 @@ export function SharedUsersList({
             </CreationDrawer>
           ) : undefined
         }
+        description="Gestiona los accesos, las invitaciones y los roles de tu equipo."
+        title={policy.title}
       />
       <AdminFilterBar
-        search={search}
-        onSearch={setSearch}
-        status={status}
-        onStatus={setStatus}
-        onClear={() => {
-          setRole("");
-          setCompanyFilter("");
-        }}
         placeholder="Nombre, apellido o correo"
+        search={search}
         states={[
           { id: "all", label: "Todos" },
           { id: "Activo", label: "Activos" },
           { id: "Invitación pendiente", label: "Invitaciones pendientes" },
           { id: "Inactivo", label: "Inactivos" },
         ]}
+        status={status}
+        onClear={() => {
+          setRole("");
+          setCompanyFilter("");
+        }}
+        onSearch={setSearch}
+        onStatus={setStatus}
       >
         <div className="grid gap-3 sm:grid-cols-2">
           <CatalogSelect
+            optional
+            disabled={roles.isPending}
+            emptyLabel="Todos los roles"
+            items={roleOptions}
             label="Rol"
             value={role}
             onChange={setRole}
-            optional
-            emptyLabel="Todos los roles"
-            items={roleOptions}
           />
           {policy.showCompanyLink ? (
             <CatalogSelect
-              label="Empresa"
-              value={companyFilter}
-              onChange={setCompanyFilter}
               optional
               emptyLabel="Todas las empresas"
               items={companyIds.map((id) => ({ id: String(id), name: companyNames.get(id)! }))}
+              label="Empresa"
+              value={companyFilter}
+              onChange={setCompanyFilter}
             />
           ) : null}
         </div>
+        {roles.isError ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+            <p>No se pudo cargar el catálogo completo de roles.</p>
+            <Button size="sm" variant="secondary" onPress={() => void roles.refetch()}>
+              Reintentar
+            </Button>
+          </div>
+        ) : null}
       </AdminFilterBar>
       {users.isPending ? (
         <LoadingState label="Cargando usuarios" />
@@ -179,22 +197,27 @@ export function SharedUsersList({
       ) : (
         <div className="paginated-content">
           {rows.length ? (
-            <Table className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+            <Table className="min-w-0 overflow-hidden shadow-sm">
               <Table.ScrollContainer>
-                <Table.Content aria-label="Usuarios registrados">
+                <Table.Content
+                  aria-label="Usuarios registrados"
+                  className="w-full min-w-[800px] table-fixed"
+                >
                   <Table.Header>
-                    <Table.Column isRowHeader>Usuario</Table.Column>
-                    <Table.Column>Rol</Table.Column>
-                    <Table.Column>Estado</Table.Column>
-                    <Table.Column>Acciones</Table.Column>
+                    <Table.Column isRowHeader className="w-[44%]">
+                      Usuario
+                    </Table.Column>
+                    <Table.Column className="w-[25%]">Rol</Table.Column>
+                    <Table.Column className="w-[21%]">Estado</Table.Column>
+                    <Table.Column className="w-[10%] text-center">Acciones</Table.Column>
                   </Table.Header>
                   <Table.Body items={rows}>
                     {(user) => (
-                      <Table.Row id={user.id_usuario} className="h-24">
+                      <Table.Row className="h-24" id={user.id_usuario}>
                         <Table.Cell>
                           <div className="flex items-center gap-3">
                             <Avatar className="size-10 shrink-0">
-                              <Avatar.Image src={user.foto_perfil_url ?? undefined} alt="" />
+                              <Avatar.Image alt="" src={user.foto_perfil_url ?? undefined} />
                               <Avatar.Fallback>
                                 {[user.nombre, user.apellido]
                                   .filter(Boolean)
@@ -204,16 +227,27 @@ export function SharedUsersList({
                                   .slice(0, 2)}
                               </Avatar.Fallback>
                             </Avatar>
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <Link
-                                className="font-semibold text-foreground hover:text-accent"
+                                className="line-clamp-2 break-words font-semibold text-foreground hover:text-accent"
                                 href={base + "/" + user.id_usuario}
                               >
                                 {user.nombre} {user.apellido}
                               </Link>
-                              <p className="mt-1 break-all text-sm text-muted">{user.correo}</p>
+                              <Tooltip delay={300}>
+                                <Tooltip.Trigger
+                                  className="mt-1 block min-w-0 rounded text-sm text-muted focus-visible:outline-2 focus-visible:outline-accent"
+                                  tabIndex={0}
+                                >
+                                  <span className="block truncate">{user.correo}</span>
+                                </Tooltip.Trigger>
+                                <Tooltip.Content placement="top">
+                                  <Tooltip.Arrow />
+                                  {user.correo}
+                                </Tooltip.Content>
+                              </Tooltip>
                               {policy.showCompanyLink && user.id_empresa ? (
-                                <p className="mt-1 max-w-xs break-words text-xs text-muted">
+                                <p className="mt-1 line-clamp-2 break-words text-xs text-muted">
                                   {companyNames.get(user.id_empresa) ??
                                     "Empresa #" + user.id_empresa}
                                 </p>
@@ -221,46 +255,59 @@ export function SharedUsersList({
                             </div>
                           </div>
                         </Table.Cell>
-                        <Table.Cell className="text-sm">{user.rol?.nombre ?? "Sin rol"}</Table.Cell>
-                        <Table.Cell>
-                          <StatusBadge tone={userTone(user)}>{userStatus(user)}</StatusBadge>
+                        <Table.Cell className="break-words text-sm">
+                          {user.rol?.nombre ?? "Sin rol"}
                         </Table.Cell>
                         <Table.Cell>
-                          <Dropdown>
-                            <Button
-                              isIconOnly
-                              variant="tertiary"
-                              aria-label={"Acciones de " + user.nombre}
-                            >
-                              <FiMoreHorizontal aria-hidden="true" />
-                            </Button>
-                            <Dropdown.Popover>
-                              <Dropdown.Menu
-                                aria-label="Acciones del usuario"
-                                onAction={(key) =>
-                                  router.push(
-                                    key === "company"
-                                      ? "/admin/companies/" + user.id_empresa
-                                      : base + "/" + user.id_usuario,
-                                  )
-                                }
+                          <StatusBadge className="whitespace-nowrap" tone={userTone(user)}>
+                            {userStatus(user)}
+                          </StatusBadge>
+                        </Table.Cell>
+                        <Table.Cell>
+                          <div className="flex justify-center">
+                            <Dropdown>
+                              <Button
+                                isIconOnly
+                                aria-label={"Acciones de " + user.nombre}
+                                variant="tertiary"
                               >
-                                <Dropdown.Item id="detail" textValue="Ver usuario">
-                                  <Label>Ver usuario</Label>
-                                </Dropdown.Item>
-                                {policy.showCompanyLink && user.id_empresa ? (
-                                  <Dropdown.Item
-                                    id="company"
-                                    textValue={companyNames.get(user.id_empresa) ?? "Ver empresa"}
-                                  >
-                                    <Label>
-                                      {companyNames.get(user.id_empresa) ?? "Ver empresa"}
-                                    </Label>
+                                <FiMoreHorizontal aria-hidden="true" />
+                              </Button>
+                              <Dropdown.Popover>
+                                <Dropdown.Menu
+                                  aria-label="Acciones del usuario"
+                                  onAction={(key) =>
+                                    router.push(
+                                      key === "company"
+                                        ? "/admin/companies/" + user.id_empresa
+                                        : base + "/" + user.id_usuario,
+                                    )
+                                  }
+                                >
+                                  <Dropdown.Item id="detail" textValue="Ver usuario">
+                                    <Label>Ver usuario</Label>
                                   </Dropdown.Item>
-                                ) : null}
-                              </Dropdown.Menu>
-                            </Dropdown.Popover>
-                          </Dropdown>
+                                  {user.pending_activation &&
+                                  policy.canEdit &&
+                                  user.rol?.codigo !== "SUPERADMIN" ? (
+                                    <Dropdown.Item id="invitation" textValue="Gestionar invitación">
+                                      <Label>Gestionar invitación</Label>
+                                    </Dropdown.Item>
+                                  ) : null}
+                                  {policy.showCompanyLink && user.id_empresa ? (
+                                    <Dropdown.Item
+                                      id="company"
+                                      textValue={companyNames.get(user.id_empresa) ?? "Ver empresa"}
+                                    >
+                                      <Label>
+                                        {companyNames.get(user.id_empresa) ?? "Ver empresa"}
+                                      </Label>
+                                    </Dropdown.Item>
+                                  ) : null}
+                                </Dropdown.Menu>
+                              </Dropdown.Popover>
+                            </Dropdown>
+                          </div>
                         </Table.Cell>
                       </Table.Row>
                     )}
@@ -270,8 +317,8 @@ export function SharedUsersList({
             </Table>
           ) : (
             <EmptyState
-              title="Sin usuarios para esta vista"
               description="Cambia los filtros o consulta otra página para revisar otros usuarios."
+              title="Sin usuarios para esta vista"
             />
           )}
           <PagePagination last={users.data.meta.last_page} page={page} onChange={setPage} />

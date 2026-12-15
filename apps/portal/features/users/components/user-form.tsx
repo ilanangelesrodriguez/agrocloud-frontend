@@ -1,34 +1,43 @@
 "use client";
-import { fieldErrorsFrom } from "@/lib/form-fields";
-
-import { FiSave } from "react-icons/fi";
 
 import type { FormEvent } from "react";
 import type { CompanyUser } from "@/features/company/users/schema";
-import { useState } from "react";
-import { usePanelBusy } from "@/components/route-drawer";
-import { useRouter } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button, Checkbox, Label, ListBox, Select, toast, Form, FieldError } from "@heroui/react";
-import { EmptyState, FormNotice, InlineNotice, PagePagination } from "@agrocloud/ui";
-import { editUserSchema, inviteUserSchema } from "@/features/company/users/schema";
 import type { UserPolicy } from "../policy";
+
+import { EmptyState, FormNotice, InlineNotice, PagePagination } from "@agrocloud/ui";
+import { Button, Checkbox, Label, ListBox, Select, toast, Form, FieldError } from "@heroui/react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useId, useState } from "react";
+import { FiSave, FiMail } from "react-icons/fi";
+
 import { useAdminCompanyOptions, useUserRoleOptions } from "../hooks";
 import { saveUserOperation } from "../api";
+
 import { UserField } from "./user-field";
+
+import { DrawerFormActions } from "@/components/creation-drawer";
+import { editUserSchema, inviteUserSchema } from "@/features/company/users/schema";
+import { usePanelBusy } from "@/components/route-drawer";
+import { fieldErrorsFrom } from "@/lib/form-fields";
 
 export function SharedUserForm({
   user,
   policy,
   onSaved,
   onBusyChange,
+  readOnly = false,
+  onCancel,
 }: {
   user?: CompanyUser;
   policy: UserPolicy;
   onSaved?: () => void;
   onBusyChange?: (busy: boolean) => void;
+  readOnly?: boolean;
+  onCancel?: () => void;
 }) {
   const router = useRouter();
+  const formId = useId();
   const panelBusy = usePanelBusy();
   const reportBusy = (busy: boolean) => {
     onBusyChange?.(busy);
@@ -40,7 +49,6 @@ export function SharedUserForm({
   const [active, setActive] = useState(user?.estado ?? false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [action, setAction] = useState<"save" | "resend">("save");
   const canEditStatus = Boolean(
     user &&
     policy.actorId !== user.id_usuario &&
@@ -54,15 +62,21 @@ export function SharedUserForm({
     policy.requireCompanyForInvitation && !user,
     companyPage,
   );
-  const roles = useUserRoleOptions(scope, canSubmit);
+  const roles = useUserRoleOptions(scope, canSubmit && !readOnly);
   const mutation = useMutation({
     mutationFn: (operation: { kind: "save" | "resend"; body: object }) =>
       saveUserOperation(scope, user?.id_usuario, operation),
     onMutate: () => reportBusy?.(true),
     onSettled: () => reportBusy?.(false),
-    onSuccess: (_, operation) => {
+    onSuccess: () => {
       toast.success(
-        operation.kind === "resend" || !user ? "Invitación en cola" : "Usuario actualizado",
+        user ? "Usuario actualizado" : "Invitación registrada",
+        !user
+          ? {
+              description:
+                "El correo quedó en cola para su procesamiento; todavía no confirma su entrega.",
+            }
+          : undefined,
       );
       void cache.invalidateQueries({ queryKey: [scope] });
       if (onSaved) onSaved();
@@ -73,7 +87,7 @@ export function SharedUserForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (mutation.isPending) return;
+    if (readOnly || !canSubmit || mutation.isPending) return;
     if (policy.requireCompanyForInvitation && !user && !companyId) {
       setError("Selecciona una empresa.");
 
@@ -123,7 +137,6 @@ export function SharedUserForm({
       return;
     setError("");
     setFieldErrors({});
-    setAction("save");
     mutation.mutate({
       kind: "save",
       body:
@@ -133,55 +146,93 @@ export function SharedUserForm({
     });
   }
 
-  if (!canSubmit) {
+  if (!canSubmit && !readOnly) {
     return (
       <InlineNotice
+        description="No tienes permiso para gestionar este usuario."
         status="warning"
         title="Acceso restringido"
-        description="No tienes permiso para gestionar este usuario."
       />
     );
   }
 
   return (
     <Form
-      validationErrors={fieldErrors}
+      className="grid min-w-0 gap-5"
+      id={formId}
       validationBehavior="native"
-      className="grid gap-4"
+      validationErrors={fieldErrors}
       onSubmit={submit}
     >
       <fieldset
-        onInputCapture={() => setFieldErrors({})}
-        className="grid gap-4"
-        disabled={mutation.isPending}
+        className="grid min-w-0 gap-4 rounded-2xl border border-border bg-surface p-4 sm:p-5"
+        disabled={readOnly || mutation.isPending}
       >
         <legend className="mb-2 font-semibold">
-          {user ? "Editar usuario" : "Datos de la invitación"}
+          {user ? "Información personal" : "Datos de la invitación"}
         </legend>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <UserField required initial={user?.nombre} label="Nombre" maxLength={150} name="nombre" />
-          <UserField initial={user?.apellido} label="Apellido" maxLength={150} name="apellido" />
+        {!user ? (
+          <p className="text-xs leading-5 text-muted">
+            Completa los datos y asigna un rol. La persona recibirá un enlace para crear su
+            contraseña y activar el acceso.
+          </p>
+        ) : null}
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <UserField
+            required
+            disabled={readOnly || mutation.isPending}
+            initial={user?.nombre}
+            label="Nombre"
+            maxLength={150}
+            name="nombre"
+          />
+          <UserField
+            disabled={readOnly || mutation.isPending}
+            initial={user?.apellido}
+            label="Apellido"
+            maxLength={150}
+            name="apellido"
+          />
           {user ? null : (
             <UserField required label="Correo" maxLength={255} name="correo" type="email" />
           )}
           <UserField
+            disabled={readOnly || mutation.isPending}
             initial={user?.telefono}
             label="Teléfono"
             maxLength={30}
             name="telefono"
             type="tel"
           />
-          <UserField initial={user?.cargo} label="Cargo" maxLength={120} name="cargo" />
+          <UserField
+            disabled={readOnly || mutation.isPending}
+            initial={user?.cargo}
+            label="Cargo"
+            maxLength={120}
+            name="cargo"
+          />
+          {user ? (
+            <div className="sm:col-span-2">
+              <UserField
+                disabled
+                initial={user.correo}
+                label="Correo electrónico"
+                maxLength={255}
+                name="correo"
+                type="email"
+              />
+            </div>
+          ) : null}
         </div>
         {policy.requireCompanyForInvitation && !user ? (
           <div className="space-y-2">
             <Select
-              variant="secondary"
+              isRequired
               isDisabled={mutation.isPending || companies.isPending}
               name="id_empresa"
-              isRequired
               placeholder="Selecciona una empresa"
               value={companyId === null ? null : String(companyId)}
+              variant="secondary"
               onChange={(value) => {
                 setFieldErrors({});
                 setCompanyId(value ? Number(value) : null);
@@ -235,13 +286,21 @@ export function SharedUserForm({
             ) : null}
             {companies.data && !companies.data.data.some((item) => item.estado === true) ? (
               <EmptyState
-                title="No hay empresas activas"
                 description="Comprueba los permisos y el estado de las empresas disponibles."
+                title="No hay empresas activas"
               />
             ) : null}
           </div>
         ) : null}
-        {roles.isError ? (
+        {readOnly ? (
+          <UserField
+            disabled
+            initial={user?.rol?.nombre ?? "Sin rol"}
+            label="Rol y permisos"
+            maxLength={150}
+            name="rol"
+          />
+        ) : roles.isError ? (
           <div className="space-y-2">
             <FormNotice message={roles.error.message} />
             <Button
@@ -256,21 +315,22 @@ export function SharedUserForm({
           </div>
         ) : (
           <Select
-            variant="secondary"
+            isRequired
+            className="min-w-0 w-full"
             isDisabled={roles.isPending || mutation.isPending}
             name="id_rol"
-            isRequired
             placeholder="Selecciona un rol"
             value={role === null ? null : String(role)}
+            variant="secondary"
             onChange={(value) => {
               setFieldErrors({});
               setRole(value ? Number(value) : null);
             }}
           >
             <Label>Rol</Label>
-            <Select.Trigger className="min-h-11 w-full">
-              <Select.Value />
-              <Select.Indicator />
+            <Select.Trigger className="h-11 min-h-11 w-full min-w-0">
+              <Select.Value className="min-w-0 flex-1 truncate text-left" />
+              <Select.Indicator className="shrink-0" />
             </Select.Trigger>
             <Select.Popover>
               <ListBox aria-label="Roles disponibles">
@@ -290,8 +350,18 @@ export function SharedUserForm({
             <FieldError />
           </Select>
         )}
+        {!readOnly ? (
+          <p className="text-xs leading-5 text-muted">
+            El rol determina las acciones disponibles. Consulta el detalle de cada perfil en Roles y
+            permisos.
+          </p>
+        ) : null}
         {canEditStatus ? (
-          <Checkbox isSelected={active} onChange={setActive}>
+          <Checkbox
+            isDisabled={readOnly || mutation.isPending}
+            isSelected={active}
+            onChange={setActive}
+          >
             <Checkbox.Content>
               <Checkbox.Control>
                 <Checkbox.Indicator />
@@ -302,37 +372,32 @@ export function SharedUserForm({
         ) : null}
       </fieldset>
       {error || mutation.error ? <FormNotice message={error || mutation.error?.message} /> : null}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          isDisabled={
-            mutation.isPending ||
-            (!user && (!role || (policy.requireCompanyForInvitation && !companyId)))
-          }
-          type="submit"
-          variant="primary"
-        >
-          <FiSave aria-hidden="true" />
-          {mutation.isPending && action === "save"
-            ? "Guardando…"
-            : user
-              ? "Guardar cambios"
-              : "Enviar invitación"}
-        </Button>
-        {user?.pending_activation ? (
+      {!readOnly ? (
+        <DrawerFormActions>
           <Button
-            isDisabled={mutation.isPending}
-            type="button"
-            variant="secondary"
-            onPress={() => {
-              setError("");
-              setAction("resend");
-              mutation.mutate({ kind: "resend", body: {} });
-            }}
+            form={formId}
+            isDisabled={
+              mutation.isPending ||
+              (!user && (!role || (policy.requireCompanyForInvitation && !companyId)))
+            }
+            type="submit"
+            variant="primary"
           >
-            {mutation.isPending && action === "resend" ? "Enviando…" : "Reenviar invitación"}
+            {user ? <FiSave aria-hidden="true" /> : <FiMail aria-hidden="true" />}
+            {mutation.isPending ? "Guardando…" : user ? "Guardar cambios" : "Enviar invitación"}
           </Button>
-        ) : null}
-      </div>
+          {onCancel ? (
+            <Button
+              isDisabled={mutation.isPending}
+              type="button"
+              variant="secondary"
+              onPress={onCancel}
+            >
+              Cancelar
+            </Button>
+          ) : null}
+        </DrawerFormActions>
+      ) : null}
     </Form>
   );
 }

@@ -20,12 +20,36 @@ export async function POST(request: NextRequest) {
       body: parsed.data,
     });
 
-    if (!upstream.ok) return remoteError(upstream.status);
+    if (!upstream.ok) {
+      if (upstream.status === 503) {
+        const failure: unknown = await upstream.json().catch(() => null);
+        const message =
+          failure && typeof failure === "object" && "message" in failure
+            ? failure.message
+            : undefined;
+
+        if (
+          message === "Configure the free plan duration." ||
+          message === "Configure all free plan quotas."
+        ) {
+          return reply(
+            {
+              message:
+                "La administración aún debe configurar el acceso gratuito para activar esta cuenta. Contacta al administrador; tu invitación no se ha utilizado.",
+            },
+            503,
+          );
+        }
+      }
+
+      return remoteError(upstream.status);
+    }
 
     const json: unknown = await upstream.json().catch(() => null);
     const onboarding = onboardingSchema.safeParse(
       json && typeof json === "object" && "onboarding" in json ? json.onboarding : undefined,
     );
+
     return reply({
       message: "Cuenta activada. Ya puedes iniciar sesión.",
       ...(onboarding.success ? { onboarding: onboarding.data } : {}),

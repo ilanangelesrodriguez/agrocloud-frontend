@@ -61,6 +61,7 @@ export function EvidenceDropZone({
     setDragging(false);
     if (unavailable) return;
     const files = Array.from(event.dataTransfer.files);
+
     if (files.length > 0) onFiles(files);
   }
 
@@ -76,15 +77,16 @@ export function EvidenceDropZone({
     >
       <input
         ref={inputRef}
+        multiple
         accept="image/jpeg,image/png,image/webp"
         aria-hidden="true"
         className="sr-only"
         disabled={unavailable}
-        multiple
         tabIndex={-1}
         type="file"
         onChange={(event) => {
           const files = Array.from(event.currentTarget.files ?? []);
+
           if (files.length > 0) onFiles(files);
           event.currentTarget.value = "";
         }}
@@ -92,7 +94,7 @@ export function EvidenceDropZone({
       <motion.div
         animate={{ scale: dragging && !reduceMotion ? 1.012 : 1 }}
         className={
-          "relative flex min-h-64 flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed px-4 py-7 text-center transition-[border-color,background-color,box-shadow] duration-200 sm:px-6 " +
+          "relative flex min-h-48 flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed px-4 py-5 text-center transition-[border-color,background-color,box-shadow] duration-200 sm:px-5 " +
           (dragging
             ? "border-accent bg-accent/10 shadow-md shadow-accent/10"
             : unavailable

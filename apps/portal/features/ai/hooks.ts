@@ -13,6 +13,7 @@ export function useAi<T>(
     queryKey: ["ai", path, filter],
     queryFn: ({ signal }) => fetchAi(path, schema, filter, signal),
     staleTime: monitoring ? 15000 : 300000,
+    refetchOnMount: "always",
     refetchInterval: monitoring ? 30000 : false,
     refetchIntervalInBackground: false,
     retry: false,

@@ -1,17 +1,23 @@
 "use client";
-import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
 import type { FormEvent } from "react";
 import type { Producer } from "../schema";
-import { useRef, useState } from "react";
-import { usePanelBusy } from "@/components/route-drawer";
+
+import { useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { FiBriefcase, FiMapPin, FiSearch, FiSave } from "react-icons/fi";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button, Input, Label, TextField, toast, FieldError, Form } from "@heroui/react";
 import { FormNotice } from "@agrocloud/ui";
-import { RecordField } from "@/features/agricultural/shared/record-field";
-import { LocationFields } from "@/features/geo/location-fields";
+
 import { producerInput } from "../schema";
 import { saveProducer, lookupProducerRuc } from "../api";
+
+import { RecordField } from "@/features/agricultural/shared/record-field";
+import { LocationFields } from "@/features/geo/location-fields";
+import { usePanelBusy } from "@/components/route-drawer";
+import { useDrawerFooterTarget } from "@/components/creation-drawer";
+import { invalidateOperationalQueries } from "@/features/agricultural/shared/invalidation";
 
 const fields = [
   "ruc",
@@ -36,6 +42,8 @@ export function ProducerForm({
   onBusyChange?: (busy: boolean) => void;
 }) {
   const router = useRouter();
+  const formId = useId();
+  const footer = useDrawerFooterTarget();
   const panelBusy = usePanelBusy();
   const reportBusy = (busy: boolean) => {
     onBusyChange?.(busy);
@@ -66,13 +74,16 @@ export function ProducerForm({
   async function consultRuc() {
     if (!/^\d{11}$/.test(ruc) || lookup.isPending) {
       setLookupFeedback("Ingresa un RUC de 11 dígitos.");
+
       return;
     }
     const requested = ruc;
     const previous = businessName;
+
     setLookupFeedback("");
     try {
       const result = await lookup.mutateAsync(requested);
+
       // Never overwrite a user correction made while the request was processing.
       if (requested !== rucRef.current) return;
       if (result.resultado === "verificado" && result.razon_social) {
@@ -86,17 +97,19 @@ export function ProducerForm({
           "RUC no encontrado o consulta no disponible. Puedes completar la razón social manualmente.",
         );
     } catch (e) {
+      if (requested !== rucRef.current) return;
       setLookupFeedback(e instanceof Error ? e.message : "No se pudo verificar el RUC.");
     }
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (save.isPending) return;
+    if (save.isPending || lookup.isPending) return;
     const values = new FormData(event.currentTarget);
     const input = producerInput.safeParse(
       Object.fromEntries(fields.map((key) => [key, String(values.get(key) ?? "").trim() || null])),
     );
+
     setError(input.success ? "" : (input.error.issues[0]?.message ?? "Revisa los datos."));
     setFieldErrors(
       input.success
@@ -108,103 +121,159 @@ export function ProducerForm({
     if (input.success) save.mutate(input.data);
   }
 
+  const saveButton = (
+    <Button
+      form={formId}
+      isDisabled={save.isPending || lookup.isPending}
+      type="submit"
+      variant="primary"
+    >
+      <FiSave aria-hidden="true" />
+      {save.isPending ? "Guardando…" : producer ? "Guardar cambios" : "Guardar productor"}
+    </Button>
+  );
+
   return (
     <Form
-      validationErrors={fieldErrors}
+      className="min-w-0 space-y-5"
+      id={formId}
       validationBehavior="native"
-      className="space-y-4 rounded-card border border-border bg-surface p-5"
+      validationErrors={fieldErrors}
       onSubmit={submit}
     >
-      <fieldset
-        onInputCapture={() => setFieldErrors({})}
-        className="grid gap-4 sm:grid-cols-2"
-        disabled={save.isPending}
-      >
-        <legend className="mb-3 font-semibold">
+      <fieldset className="min-w-0 space-y-5" disabled={save.isPending}>
+        <legend className="sr-only">
           {onSaved ? "Datos del productor" : producer ? "Editar productor" : "Registrar productor"}
         </legend>
-        <div className="flex items-end gap-2">
-          <div className="min-w-0 flex-1">
+        <section className="space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+          <div className="flex items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/5 text-accent">
+              <FiBriefcase aria-hidden="true" className="size-5" />
+            </span>
+            <div>
+              <h2 className="font-semibold">Identificación del productor</h2>
+              <p className="mt-1 text-xs leading-5 text-muted">
+                Consulta el RUC para completar la razón social o ingrésala manualmente.
+              </p>
+            </div>
+          </div>
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <div className="min-w-0 flex-1">
+                  <TextField
+                    isRequired
+                    isDisabled={save.isPending}
+                    isInvalid={Boolean(fieldErrors.ruc)}
+                    name="ruc"
+                    value={ruc}
+                    variant="secondary"
+                    onChange={(value) => {
+                      const next = value.replace(/\D/g, "").slice(0, 11);
+
+                      rucRef.current = next;
+                      setRuc(next);
+                      setLookupFeedback("");
+                      setFieldErrors((current) => ({ ...current, ruc: "" }));
+                    }}
+                  >
+                    <Label>RUC</Label>
+                    <Input
+                      inputMode="numeric"
+                      maxLength={11}
+                      placeholder="Ej. 20123456789"
+                      variant="secondary"
+                    />
+                    <FieldError />
+                  </TextField>
+                </div>
+                <Button
+                  className="min-h-11 shrink-0"
+                  isDisabled={save.isPending || lookup.isPending || !/^\d{11}$/.test(ruc)}
+                  type="button"
+                  variant="secondary"
+                  onPress={() => void consultRuc()}
+                >
+                  <FiSearch aria-hidden="true" />
+                  {lookup.isPending ? "Consultando…" : "Consultar"}
+                </Button>
+              </div>
+              <p className="text-xs leading-5 text-muted">
+                {ruc.length === 11
+                  ? "RUC completo. Puedes consultar los datos registrados."
+                  : "Ingresa los 11 dígitos del RUC para consultar."}
+              </p>
+            </div>
             <TextField
-              variant="secondary"
               isRequired
-              isInvalid={Boolean(fieldErrors.ruc)}
-              name="ruc"
+              isDisabled={save.isPending}
+              isInvalid={Boolean(fieldErrors.nombre_razon_social)}
+              name="nombre_razon_social"
+              value={businessName}
+              variant="secondary"
+              onChange={(value) => {
+                nameRef.current = value;
+                setBusinessName(value);
+                setFieldErrors((current) => ({ ...current, nombre_razon_social: "" }));
+              }}
             >
-              <Label>RUC</Label>
+              <Label>Razón social</Label>
               <Input
-                placeholder="Ej. 20123456789"
+                maxLength={200}
+                placeholder="Ej. Productor del Valle S.A.C."
                 variant="secondary"
-                value={ruc}
-                maxLength={11}
-                inputMode="numeric"
-                onChange={(event) => {
-                  rucRef.current = event.target.value;
-                  setRuc(event.target.value);
-                  setLookupFeedback("");
-                }}
               />
               <FieldError />
             </TextField>
+            {lookupFeedback ? (
+              <p
+                className="rounded-xl border border-accent/15 bg-accent/5 p-3 text-sm leading-6 text-muted sm:col-span-2"
+                role="status"
+              >
+                {lookupFeedback}
+              </p>
+            ) : null}
           </div>
-          <Button
-            type="button"
-            variant="secondary"
-            isDisabled={lookup.isPending}
-            onPress={() => void consultRuc()}
-          >
-            {lookup.isPending ? "Consultando…" : "Consultar RUC"}
-          </Button>
-        </div>
-        <TextField
-          variant="secondary"
-          isRequired
-          isInvalid={Boolean(fieldErrors.nombre_razon_social)}
-          name="nombre_razon_social"
-        >
-          <Label>Razón social</Label>
-          <Input
-            placeholder="Ej. Productor del Valle S.A.C."
-            variant="secondary"
-            value={businessName}
-            maxLength={200}
-            onChange={(event) => {
-              nameRef.current = event.target.value;
-              setBusinessName(event.target.value);
-            }}
-          />
-          <FieldError />
-        </TextField>
-        {lookupFeedback ? (
-          <p role="status" className="text-sm text-muted sm:col-span-2">
-            {lookupFeedback}
-          </p>
-        ) : null}
-        <RecordField
-          initial={producer?.fundo}
-          error={fieldErrors.fundo}
-          label="Fundo"
-          maxLength={200}
-          name="fundo"
-        />
-        <RecordField
-          initial={producer?.ubicacion}
-          error={fieldErrors.ubicacion}
-          label="Dirección o referencia del fundo"
-          maxLength={250}
-          name="ubicacion"
-        />
-        <LocationFields
-          errors={fieldErrors}
-          onChange={() => setFieldErrors({})}
-          initial={producer}
-          disabled={save.isPending}
-        />
+        </section>
+        <section className="space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+          <div className="flex items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/5 text-accent">
+              <FiMapPin aria-hidden="true" className="size-5" />
+            </span>
+            <div>
+              <h2 className="font-semibold">Fundo y ubicación</h2>
+              <p className="mt-1 text-xs leading-5 text-muted">
+                Registra dónde opera el productor. Selecciona departamento, provincia y distrito en
+                ese orden.
+              </p>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <RecordField
+              error={fieldErrors.fundo}
+              initial={producer?.fundo}
+              label="Fundo"
+              maxLength={200}
+              name="fundo"
+            />
+            <RecordField
+              error={fieldErrors.ubicacion}
+              initial={producer?.ubicacion}
+              label="Dirección o referencia del fundo"
+              maxLength={250}
+              name="ubicacion"
+            />
+            <LocationFields
+              disabled={save.isPending}
+              errors={fieldErrors}
+              initial={producer}
+              onChange={() => setFieldErrors({})}
+            />
+          </div>
+        </section>
       </fieldset>
       {error || save.error ? <FormNotice message={error || save.error?.message} /> : null}
-      <Button isDisabled={save.isPending} type="submit" variant="primary">
-        {save.isPending ? "Guardando…" : "Guardar productor"}
-      </Button>
+      {footer ? createPortal(saveButton, footer) : saveButton}
     </Form>
   );
 }

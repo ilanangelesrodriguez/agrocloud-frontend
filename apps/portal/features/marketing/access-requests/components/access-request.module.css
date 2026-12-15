@@ -1,0 +1,343 @@
+.page {
+  overflow-x: clip;
+}
+.page h1,
+.page h2 {
+  color: var(--foreground);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  overflow-wrap: break-word;
+}
+.page h1 {
+  font-size: clamp(1.875rem, 1.15rem + 2.6vw, 2.75rem);
+  line-height: 1.18;
+  text-wrap: balance;
+}
+.page h2 {
+  font-size: clamp(1.125rem, 1rem + 0.6vw, 1.375rem);
+  line-height: 1.35;
+}
+.eyebrow {
+  color: var(--accent);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.7;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background:
+    radial-gradient(
+      ellipse at top left,
+      color-mix(in srgb, var(--accent) 7%, transparent),
+      transparent 65%
+    ),
+    var(--background);
+}
+.heroContent {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  max-width: 58rem;
+  padding-block: clamp(2rem, 4vw, 3rem);
+}
+.section {
+  padding-block: clamp(1.5rem, 3vw, 2.5rem);
+}
+.formContainer {
+  max-width: 58rem;
+}
+.processStrip {
+  padding: 0;
+  gap: 0;
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  box-shadow: none;
+}
+.processSteps {
+  display: grid;
+  gap: 1rem;
+}
+.processSteps p {
+  line-height: 1.5;
+}
+.processShortTitle {
+  display: none;
+}
+.processContent {
+  padding: 1.25rem;
+}
+.processNumber {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.planDetails {
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+.planDetails summary {
+  cursor: pointer;
+  min-height: 2.75rem;
+  align-content: center;
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.planDetails summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 0.25rem;
+}
+.planDetails p + p {
+  margin-top: 0.75rem;
+}
+.requestForm {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  min-width: 0;
+}
+.requestForm > * {
+  min-width: 0;
+}
+.formCard,
+.planSection {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  box-shadow: 0 3px 14px rgb(0 0 0 / 2%);
+}
+.formCard {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.planSection {
+  display: grid;
+  gap: 0.875rem;
+  padding: clamp(1.25rem, 2.5vw, 1.75rem);
+}
+.sectionHeader {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.875rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border-bottom: 1px solid var(--border);
+}
+.sectionHeader p {
+  line-height: 1.65;
+}
+.sectionIcon {
+  display: grid;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--border));
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  color: var(--accent);
+}
+.sectionContent {
+  min-width: 0;
+  padding: clamp(1rem, 2vw, 1.5rem);
+}
+.sectionContent fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+}
+.requestForm input:not([type="checkbox"]):not([type="hidden"]),
+.requestForm textarea {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.requestForm input:not([type="checkbox"]):not([type="hidden"]) {
+  min-height: 2.75rem;
+}
+.requestForm label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.requestForm textarea {
+  min-height: 9rem;
+}
+.fieldRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+.fieldRow > div {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.fieldRow > button {
+  min-height: 2.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.submitPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1.25rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--surface);
+}
+.submitPanel p {
+  font-size: 0.75rem;
+  line-height: 1.75;
+}
+.submitPanel button {
+  min-height: 2.875rem;
+  border-radius: 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+@media (min-width: 768px) {
+  .processSteps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+  .submitPanel {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .submitPanel button {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 439px) {
+  .fieldRow > div {
+    flex-basis: 100%;
+  }
+  .fieldRow > button {
+    width: 100%;
+  }
+  .sectionHeader {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+}
+@media (max-width: 639px) {
+  .page :global(.site-button) {
+    min-height: 2.875rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+}
+
+@media (max-width: 767px) {
+  .heroContent {
+    padding-block: 1.5rem;
+    gap: 0.875rem;
+  }
+  .section {
+    padding-block: 1.25rem 2rem;
+  }
+  .processStrip {
+    border-radius: 0.875rem;
+    margin-bottom: 1rem;
+  }
+  .processContent {
+    padding: 1rem;
+  }
+  .processSteps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .processSteps > li {
+    position: relative;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.625rem;
+    text-align: center;
+  }
+  .processSteps > li:not(:last-child)::after {
+    position: absolute;
+    top: 0.875rem;
+    left: calc(50% + 1.125rem);
+    width: calc(100% - 1.75rem);
+    height: 1px;
+    background: var(--border);
+    content: "";
+  }
+  .processFullTitle {
+    display: none;
+  }
+  .processShortTitle {
+    display: block;
+    color: var(--foreground);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .processSteps p {
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .processNumber {
+    position: relative;
+    z-index: 1;
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: 0.75rem;
+    box-shadow: none;
+  }
+  .processDescription {
+    display: none;
+  }
+  .requestForm {
+    gap: 1rem;
+  }
+  .formCard,
+  .planSection,
+  .submitPanel {
+    border-radius: 0.875rem;
+    box-shadow: none;
+  }
+  .planSection,
+  .sectionContent,
+  .submitPanel {
+    padding: 1rem;
+  }
+  .sectionHeader {
+    flex-direction: row;
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+  .sectionIcon {
+    display: none;
+  }
+  .sectionHeader p {
+    font-size: 0.8125rem;
+    line-height: 1.55;
+  }
+  .page .requestForm h2 {
+    font-size: 1.125rem;
+    line-height: 1.35;
+  }
+  .sectionContent :global(.fieldset__field-group) > div {
+    gap: 1rem;
+  }
+  .submitPanel {
+    gap: 1rem;
+  }
+}
