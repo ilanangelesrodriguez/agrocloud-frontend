@@ -476,6 +476,9 @@ function MultipleEvidenceUpload({
   );
   const [rows, setRows] = useState<PreparedPhoto[]>([]);
   const [confirmed, setConfirmed] = useState(false);
+  const [defaultFruit, setDefaultFruit] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [suggestByName, setSuggestByName] = useState(false);
   const [automatic, setAutomatic] = useState(true);
   const [error, setError] = useState("");
   const busy = useRef(false);
@@ -493,38 +496,63 @@ function MultipleEvidenceUpload({
 
   function prepare(files: File[]) {
     if (busy.current || analysisPending) return;
-    if (rows.length + files.length > 100) {
-      setError("Prepara como máximo 100 fotografías por carga.");
-
-      return;
-    }
-    const invalid = files.find(
-      (file) => !evidenceTypes.includes(file.type) || !file.size || file.size > evidenceMaxBytes,
+    const known = new Set(
+      rows.map((row) => [row.file.name, row.file.size, row.file.lastModified].join(":")),
     );
+    let skipped = 0;
+    const accepted = files.filter((file) => {
+      const signature = [file.name, file.size, file.lastModified].join(":");
 
-    if (invalid) {
-      setError(invalid.name + ": selecciona JPG, PNG o WebP de hasta 3 MB.");
+      if (
+        !evidenceTypes.includes(file.type) ||
+        !file.size ||
+        file.size > evidenceMaxBytes ||
+        known.has(signature)
+      ) {
+        skipped += 1;
+
+        return false;
+      }
+      known.add(signature);
+
+      return true;
+    });
+    const available = Math.max(0, 100 - rows.length);
+    const additions = accepted.slice(0, available);
+
+    skipped += accepted.length - additions.length;
+    if (!additions.length) {
+      setError("No se agregaron fotos: revisa duplicados, formato, tamaño (3 MB) y límite de 100.");
 
       return;
     }
-    const suggestions = fruits.data?.data ?? [];
-
     setRows((previous) => [
       ...previous,
-      ...files.map((file, index): PreparedPhoto => {
+      ...additions.map((file): PreparedPhoto => {
         const stem = file.name.replace(/\.[^.]+$/, "").toLocaleLowerCase();
-        const matched = options.find((item) => item.codigo?.toLocaleLowerCase() === stem);
+        const matched = suggestByName
+          ? options.find(
+              (item) =>
+                item.codigo?.toLocaleLowerCase() === stem ||
+                new RegExp("^fruto[_ -]?0*" + item.numero + "(?:[_ -].*)?$").test(stem),
+            )
+          : undefined;
 
         return {
           key: crypto.randomUUID(),
           file,
-          fruit: String(matched?.id ?? suggestions[index]?.id ?? ""),
+          fruit: String(matched?.id ?? defaultFruit),
           status: "ready",
         };
       }),
     ]);
     setConfirmed(false);
-    setError("");
+    setError(
+      skipped
+        ? skipped +
+            " archivos omitidos por duplicado, formato, tamaño o límite. Las fotos válidas se agregaron."
+        : "",
+    );
   }
 
   const upload = useMutation({
@@ -556,6 +584,7 @@ function MultipleEvidenceUpload({
                 const result = await uploadEvidence(id, body);
 
                 uploaded.push(result.data.id_evidencia);
+                setSelected((current) => current.filter((key) => key !== row.key));
                 onUploaded(result.data.id_evidencia);
                 setRows((current) =>
                   current.map((item) =>
@@ -610,6 +639,45 @@ function MultipleEvidenceUpload({
 
   return (
     <Form className="grid gap-4" validationBehavior="native" onSubmit={submit}>
+      <div className="min-w-0 space-y-3 rounded-xl border border-border p-4">
+        <Select
+          isDisabled={disabled}
+          placeholder="Selecciona un fruto"
+          value={defaultFruit || null}
+          variant="secondary"
+          onChange={(value) => setDefaultFruit(String(value ?? ""))}
+        >
+          <Label>Fruto para las nuevas fotografías</Label>
+          <Select.Trigger className="h-11 w-full min-w-0">
+            <Select.Value className="min-w-0 flex-1 truncate text-left" />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox aria-label="Fruto para la carga">
+              {options.map((item) => (
+                <ListBox.Item
+                  key={item.id}
+                  id={String(item.id)}
+                  textValue={item.codigo ?? "Fruto " + item.numero}
+                >
+                  {item.codigo ?? "Fruto " + item.numero}
+                </ListBox.Item>
+              ))}
+            </ListBox>
+          </Select.Popover>
+        </Select>
+        <p className="text-xs text-muted">
+          Las fotos nuevas usarán este fruto. Puedes cambiar cada asociación antes de guardar.
+        </p>
+        <Checkbox isDisabled={disabled} isSelected={suggestByName} onChange={setSuggestByName}>
+          <Checkbox.Content>
+            <Checkbox.Control>
+              <Checkbox.Indicator />
+            </Checkbox.Control>
+            <Label>Sugerir por nombre de archivo (código exacto o fruto_001)</Label>
+          </Checkbox.Content>
+        </Checkbox>
+      </div>
       <EvidenceDropZone
         disabled={disabled}
         maxFiles={100}
@@ -630,7 +698,7 @@ function MultipleEvidenceUpload({
       <div className="flex items-start gap-2 rounded-xl border border-border bg-surface-secondary/50 p-3 text-xs leading-5 text-muted">
         <FiInfo aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent" />
         <p>
-          La asociación inicial se sugiere por código o por orden de la página.{" "}
+          Si activas las sugerencias, se buscan coincidencias entre los frutos cargados.{" "}
           <strong className="text-foreground">Confirma cada fruto</strong> antes de guardar. Puedes
           vincular varias fotografías a un fruto y cargar más desde otras páginas.
         </p>
@@ -646,12 +714,79 @@ function MultipleEvidenceUpload({
           </span>
         </div>
       ) : null}
-      <ul className="max-h-[36rem] space-y-3 overflow-y-auto pr-1">
+      {rows.length ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            isDisabled={disabled || !pending.length}
+            type="button"
+            variant="secondary"
+            onPress={() => setSelected(pending.map((row) => row.key))}
+          >
+            Seleccionar pendientes
+          </Button>
+          <Button
+            isDisabled={disabled || !selected.length || !defaultFruit}
+            type="button"
+            variant="secondary"
+            onPress={() => {
+              setRows((current) =>
+                current.map((row) =>
+                  selected.includes(row.key) && !row.evidenceId
+                    ? { ...row, fruit: defaultFruit }
+                    : row,
+                ),
+              );
+              setConfirmed(false);
+            }}
+          >
+            Asignar fruto elegido ({selected.length})
+          </Button>
+          <Button
+            isDisabled={disabled || !selected.length}
+            type="button"
+            variant="secondary"
+            onPress={() => setSelected([])}
+          >
+            Quitar selección
+          </Button>
+          <Button
+            isDisabled={disabled}
+            type="button"
+            variant="secondary"
+            onPress={() => {
+              setRows([]);
+              setSelected([]);
+              setConfirmed(false);
+            }}
+          >
+            Limpiar lista
+          </Button>
+        </div>
+      ) : null}
+      <ul className="max-h-[36rem] min-w-0 space-y-3 overflow-y-auto pr-1">
         {rows.map((row) => (
           <li
             key={row.key}
             className="space-y-3 rounded-2xl border border-border bg-surface p-3 transition-colors duration-200 hover:border-accent/25"
           >
+            {!row.evidenceId ? (
+              <Checkbox
+                isDisabled={disabled}
+                isSelected={selected.includes(row.key)}
+                onChange={(checked) =>
+                  setSelected((current) =>
+                    checked ? [...current, row.key] : current.filter((key) => key !== row.key),
+                  )
+                }
+              >
+                <Checkbox.Content>
+                  <Checkbox.Control>
+                    <Checkbox.Indicator />
+                  </Checkbox.Control>
+                  <Label className="break-all">Seleccionar {row.file.name}</Label>
+                </Checkbox.Content>
+              </Checkbox>
+            ) : null}
             <div className="flex min-w-0 items-center gap-3">
               <div className="size-20 shrink-0 overflow-hidden rounded-xl border border-border bg-surface-secondary">
                 <PreparedPreview file={row.file} />
@@ -729,6 +864,7 @@ function MultipleEvidenceUpload({
               variant="secondary"
               onPress={() => {
                 setRows((current) => current.filter((item) => item.key !== row.key));
+                setSelected((current) => current.filter((key) => key !== row.key));
                 setConfirmed(false);
               }}
             >
@@ -739,9 +875,28 @@ function MultipleEvidenceUpload({
         ))}
       </ul>
       {rows.length ? (
-        <p aria-live="polite" className="text-sm">
-          {rows.filter((row) => row.evidenceId).length} de {rows.length} fotografías guardadas
-        </p>
+        <div aria-live="polite" className="space-y-2 rounded-xl border border-border p-3">
+          <p className="text-sm font-medium">
+            {Math.round((rows.filter((row) => row.evidenceId).length / rows.length) * 100)}%
+            guardado
+          </p>
+          <progress
+            aria-label="Fotografías guardadas"
+            className="h-2 w-full accent-accent"
+            max={rows.length}
+            value={rows.filter((row) => row.evidenceId).length}
+          />
+          <p className="text-xs text-muted">
+            {rows.filter((row) => row.evidenceId).length} guardadas ·{" "}
+            {rows.filter((row) => row.status === "uploading").length} subiendo ·{" "}
+            {rows.filter((row) => row.status === "ready").length} pendientes ·{" "}
+            {rows.filter((row) => row.status === "error").length} fallidas
+          </p>
+          <p className="text-xs text-muted">
+            Al volver a guardar solo se envían las fotos pendientes o fallidas. Limpiar la lista no
+            elimina las evidencias registradas.
+          </p>
+        </div>
       ) : null}
       {pending.length ? (
         <Checkbox isDisabled={disabled} isSelected={confirmed} onChange={setConfirmed}>
@@ -770,7 +925,7 @@ function MultipleEvidenceUpload({
       >
         {upload.isPending
           ? "Guardando fotografías…"
-          : "Subir " +
+          : "Guardar " +
             pending.length +
             (canAnalyze && automatic ? " y solicitar análisis" : " fotografías")}
       </Button>

@@ -5,7 +5,7 @@ import type { DragEvent } from "react";
 import { useRef, useState } from "react";
 import { Button } from "@heroui/react";
 import { motion, useReducedMotion } from "motion/react";
-import { FiFolderPlus, FiImage, FiUploadCloud } from "react-icons/fi";
+import { FiCamera, FiFolderPlus, FiImage, FiUploadCloud } from "react-icons/fi";
 
 type EvidenceDropZoneProps = {
   disabled: boolean;
@@ -26,6 +26,8 @@ export function EvidenceDropZone({
   selectedCount,
 }: EvidenceDropZoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const folderRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const [dragging, setDragging] = useState(false);
   const reduceMotion = useReducedMotion();
@@ -91,6 +93,39 @@ export function EvidenceDropZone({
           event.currentTarget.value = "";
         }}
       />
+      <input
+        ref={folderRef}
+        multiple
+        {...{ webkitdirectory: "" }}
+        accept="image/jpeg,image/png,image/webp"
+        aria-label="Seleccionar carpeta de fotografías"
+        className="hidden"
+        disabled={unavailable}
+        type="file"
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? []).filter((file) =>
+            ["image/jpeg", "image/png", "image/webp"].includes(file.type),
+          );
+
+          if (files.length) onFiles(files);
+          event.currentTarget.value = "";
+        }}
+      />
+      <input
+        ref={cameraRef}
+        accept="image/jpeg,image/png,image/webp"
+        aria-label="Tomar fotografía"
+        capture="environment"
+        className="hidden"
+        disabled={unavailable}
+        type="file"
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? []);
+
+          if (files.length) onFiles(files);
+          event.currentTarget.value = "";
+        }}
+      />
       <motion.div
         animate={{ scale: dragging && !reduceMotion ? 1.012 : 1 }}
         className={
@@ -141,6 +176,24 @@ export function EvidenceDropZone({
           <FiFolderPlus aria-hidden="true" className="size-4" />
           Seleccionar fotografías
         </Button>
+        <div className="relative mt-3 flex flex-wrap justify-center gap-2">
+          <Button
+            isDisabled={unavailable}
+            type="button"
+            variant="secondary"
+            onPress={() => folderRef.current?.click()}
+          >
+            <FiFolderPlus aria-hidden="true" /> Elegir carpeta
+          </Button>
+          <Button
+            isDisabled={unavailable}
+            type="button"
+            variant="secondary"
+            onPress={() => cameraRef.current?.click()}
+          >
+            <FiCamera aria-hidden="true" /> Tomar foto
+          </Button>
+        </div>
         <div className="relative mt-5 flex flex-wrap justify-center gap-2 text-xs text-muted">
           <span className="rounded-full border border-border bg-surface px-2.5 py-1">
             JPG, PNG o WebP

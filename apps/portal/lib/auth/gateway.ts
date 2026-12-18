@@ -37,7 +37,7 @@ export async function identityRequest(
     geoQuery?: { level: "departamento" | "provincia" | "distrito"; parent?: string };
     rucLookup?: string;
     catalogType?:
-      "producto" | "variedad" | "unidad" | "metodo" | "defecto" | "categoria" | "motivo";
+    "producto" | "variedad" | "unidad" | "metodo" | "defecto" | "categoria" | "motivo";
     idempotencyKey?: string;
   } = {},
 ): Promise<Response> {
@@ -62,7 +62,16 @@ export async function identityRequest(
   ) {
     throw new Error("Ruta de Identity no autorizada.");
   }
-  const url = new URL(`/api/v1/${options.service ?? "identity"}${path}`, base.origin);
+
+  const normalizedPath =
+    options.service === "notifications" && path === "/"
+      ? ""
+      : path;
+
+  const url = new URL(
+    `/api/v1/${options.service ?? "identity"}${normalizedPath}`,
+    base.origin
+  );
 
   if (options.page !== undefined) url.searchParams.set("page", String(options.page));
   if (options.agriculturalStatus) url.searchParams.set("estado", options.agriculturalStatus);
