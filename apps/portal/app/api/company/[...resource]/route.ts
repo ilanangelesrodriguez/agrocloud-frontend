@@ -97,12 +97,16 @@ export async function POST(request: NextRequest, { params }: Context) {
     /^subscription\/orders\/(AGRO-[0-9A-HJKMNP-TV-Z]{26})\/cancel-authentication$/.exec(resource);
   const completeAuthentication =
     /^subscription\/orders\/(AGRO-[0-9A-HJKMNP-TV-Z]{26})\/complete-3ds$/.exec(resource);
+
   if (completeAuthentication) {
     const json = await parseJson(request);
+
     if (!json.ok) return json.response;
     const input = completeAuthenticationInput.safeParse(json.body);
+
     if (!input.success)
       return reply({ message: "La respuesta de autenticación 3DS no es válida." }, 422);
+
     return authorizedIdentity(
       request,
       (user) => (canManageCompany(user, "suscripciones.gestionar") ? "/" + resource : null),
@@ -112,7 +116,9 @@ export async function POST(request: NextRequest, { params }: Context) {
   }
   if (cancelAuthentication) {
     const json = await parseJson(request);
+
     if (!json.ok) return json.response;
+
     return authorizedIdentity(
       request,
       (user) => (canManageCompany(user, "suscripciones.gestionar") ? "/" + resource : null),
@@ -122,6 +128,7 @@ export async function POST(request: NextRequest, { params }: Context) {
   }
   if (reconcileMatch) {
     const json = await parseJson(request);
+
     if (!json.ok) return json.response;
 
     return authorizedIdentity(
@@ -150,7 +157,10 @@ export async function POST(request: NextRequest, { params }: Context) {
 
     if (!token.success)
       return reply(
-        { message: "Se requieren un token Culqi de prueba y el identificador del dispositivo." },
+        {
+          message:
+            "Se requiere un token de tarjeta o Yape de prueba. Las tarjetas también requieren el dispositivo de autenticación.",
+        },
         422,
       );
 

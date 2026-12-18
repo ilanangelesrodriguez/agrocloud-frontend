@@ -191,14 +191,34 @@ export const authentication3DS = z
         message: "Falta la transacción 3DS.",
       });
   });
-export const chargeInput = z.object({
+export const chargeInput = z
+  .object({
+    token_id: z
+      .string()
+      .max(128)
+      .regex(/^(tkn|ype)_test_[A-Za-z0-9]+$/),
+    device_fingerprint_id: z.string().uuid().optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.token_id.startsWith("tkn_") && !value.device_fingerprint_id)
+      context.addIssue({
+        code: "custom",
+        path: ["device_fingerprint_id"],
+        message: "La tarjeta requiere el dispositivo de autenticación.",
+      });
+    if (value.token_id.startsWith("ype_") && value.device_fingerprint_id)
+      context.addIssue({
+        code: "custom",
+        path: ["device_fingerprint_id"],
+        message: "Yape no utiliza autenticación de tarjetas.",
+      });
+  });
+export const completeAuthenticationInput = z.object({
   token_id: z
     .string()
     .max(128)
     .regex(/^tkn_test_[A-Za-z0-9]+$/),
   device_fingerprint_id: z.string().uuid(),
-});
-export const completeAuthenticationInput = chargeInput.extend({
   attempt_id: z.string().regex(/^[a-f0-9]{24}$/),
   authentication_3ds: authentication3DS,
 });

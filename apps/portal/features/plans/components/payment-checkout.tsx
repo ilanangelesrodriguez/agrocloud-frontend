@@ -1,11 +1,14 @@
 "use client";
 
 import type { z } from "zod";
+
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { Button, toast } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { authentication3DS, chargeResponse, money, orderStatus } from "../schema";
+
 import { adminRequest } from "@/features/admin/api";
 import { useCurrentUser } from "@/features/auth/hooks/use-current-user";
 
@@ -50,6 +53,7 @@ declare global {
   }
 }
 const publicKey = process.env.NEXT_PUBLIC_CULQI_PUBLIC_KEY ?? "";
+
 export const paymentConfigured = /^pk_test_[A-Za-z0-9]+$/.test(publicKey);
 const paymentStateLabels: Record<z.infer<typeof orderStatus>["payment_state"], string> = {
   READY: "Listo para pagar",
@@ -90,6 +94,7 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
   async function refreshStatus() {
     if (!mounted.current) return;
     const result = await status.refetch();
+
     if (!mounted.current) return;
     if (result.data && ["READY", "DECLINED"].includes(result.data.payment_state)) {
       submitted.current = false;
@@ -101,7 +106,9 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
   const complete = useMutation({
     mutationFn: (parameters: z.infer<typeof authentication3DS>) => {
       const current = session.current;
+
       if (!current?.attemptId) throw new Error("La sesión de autenticación ya no está disponible.");
+
       return adminRequest(
         "subscription/orders/" + order.reference + "/complete-3ds",
         chargeResponse,
@@ -135,6 +142,7 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
 
   function startAuthentication() {
     const current = session.current;
+
     if (
       !current?.attemptId ||
       current.completionSent ||
@@ -145,6 +153,7 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
     if (!current.expiresAt || Date.parse(current.expiresAt) <= Date.now()) {
       setCanContinueAuthentication(false);
       setSdkError("La autenticación expiró. Cancela este intento para iniciar un nuevo pago.");
+
       return;
     }
     authenticationActive.current = true;
@@ -167,7 +176,7 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
   }
 
   const charge = useMutation({
-    mutationFn: ({ tokenId, deviceId }: { tokenId: string; deviceId: string }) =>
+    mutationFn: ({ tokenId, deviceId }: { tokenId: string; deviceId?: string }) =>
       adminRequest(
         "subscription/orders/" + order.reference + "/charge",
         chargeResponse,
@@ -265,14 +274,17 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
       )
         return;
       const response = event.data as { parameters3DS?: unknown; error?: unknown };
+
       if (response.parameters3DS) {
         const parsed = authentication3DS.safeParse(response.parameters3DS);
+
         if (!parsed.success) {
           authenticationActive.current = false;
           setAuthPhase("idle");
           setSdkError(
             "El banco devolvió una autenticación incompleta. Cancela el intento para empezar nuevamente.",
           );
+
           return;
         }
         authenticationActive.current = false;
@@ -289,6 +301,7 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
       }
     }
     window.addEventListener("message", receiveAuthentication);
+
     return () => {
       mounted.current = false;
       window.removeEventListener("message", receiveAuthentication);
@@ -306,9 +319,7 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
     if (
       !paymentConfigured ||
       !sdkLoaded ||
-      !threeDSLoaded ||
       !window.CulqiCheckout ||
-      !window.Culqi3DS ||
       submitted.current ||
       !canPay ||
       status.isError ||
@@ -331,7 +342,7 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
         lang: "es",
         paymentMethods: {
           tarjeta: true,
-          yape: false,
+          yape: order.amount_cents <= 200000,
           bancaMovil: false,
           agente: false,
           billetera: false,
@@ -339,18 +350,22 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
         },
       },
     });
+
     checkout.current = instance;
     instance.culqi = async () => {
       const token = instance.token?.id;
+
       if (submitted.current || !mounted.current) return;
-      if (!token || !/^tkn_test_[A-Za-z0-9]+$/.test(token)) {
-        setSdkError(instance.error?.user_message ?? "No se pudo autorizar la tarjeta.");
+      if (!token || !/^(tkn|ype)_test_[A-Za-z0-9]+$/.test(token)) {
+        setSdkError(instance.error?.user_message ?? "No se pudo autorizar el medio de pago.");
+
         return;
       }
       submitted.current = true;
       setAwaitingConfirmation(true);
       instance.close();
       const latest = await status.refetch();
+
       if (!mounted.current) return;
       if (
         latest.isError ||
@@ -360,11 +375,26 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
         submitted.current = false;
         setAwaitingConfirmation(false);
         setSdkError("El pago requiere verificar su estado antes de continuar.");
+
         return;
       }
       const sdk = window.Culqi3DS;
+
+      if (token.startsWith("ype_")) {
+        session.current = null;
+        if (order.amount_cents > 200000) {
+          submitted.current = false;
+          setAwaitingConfirmation(false);
+          setSdkError("Yape admite pagos de hasta S/ 2,000. Elige una tarjeta para esta orden.");
+
+          return;
+        }
+        charge.mutate({ tokenId: token });
+
+        return;
+      }
       try {
-        if (!sdk) throw new Error("3DS no disponible");
+        if (!threeDSLoaded || !sdk) throw new Error("3DS no disponible");
         sdk.reset();
         sdk.publicKey = publicKey;
         sdk.settings = {
@@ -387,6 +417,7 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
           },
         };
         const deviceId = await sdk.generateDevice();
+
         if (!mounted.current) return;
         if (
           !deviceId ||
@@ -427,6 +458,7 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
     status.data?.payment_state === "REQUIRES_3DS" || authPhase === "authenticating";
   const pending =
     charge.isPending || complete.isPending || cancelAuthentication.isPending || reconcile.isPending;
+
   return (
     <section
       aria-label="Pago seguro"
@@ -437,7 +469,7 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
         Orden {order.reference} · {money.format(order.amount_cents / 100)}
       </p>
       {requires3DS && !paid ? (
-        <div className="space-y-3 rounded-xl border border-border p-4" aria-live="polite">
+        <div aria-live="polite" className="space-y-3 rounded-xl border border-border p-4">
           <p>
             Tu banco requiere autenticar esta compra antes de cobrar. Completa el desafío que
             aparece en pantalla.
@@ -462,8 +494,8 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
             Continuar autenticación del banco
           </Button>
           <Button
-            variant="secondary"
             isDisabled={pending || authPhase === "verifying"}
+            variant="secondary"
             onPress={() => cancelAuthentication.mutate()}
           >
             Cancelar autenticación pendiente
@@ -508,14 +540,17 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
           <Script
             src="https://3ds.culqi.com"
             strategy="afterInteractive"
-            onError={() => setSdkError("No se pudo cargar la autenticación Culqi3DS.")}
+            onError={() =>
+              setSdkError(
+                "No se pudo cargar la autenticación de tarjetas. Puedes utilizar Yape si está disponible para esta orden.",
+              )
+            }
             onReady={() => setThreeDSLoaded(true)}
           />
           {!paid ? (
             <Button
               isDisabled={
                 !sdkLoaded ||
-                !threeDSLoaded ||
                 !actor?.correo ||
                 !canPay ||
                 pending ||
@@ -557,7 +592,7 @@ export function PaymentCheckout({ order, onDone }: { order: CheckoutOrder; onDon
         </p>
       ) : null}
       <p className="text-xs text-muted">
-        Procesamiento seguro mediante Culqi. En este entorno los pagos son simulados.
+        Paga con tarjeta o Yape mediante Culqi. En este entorno los pagos son de prueba.
       </p>
     </section>
   );
