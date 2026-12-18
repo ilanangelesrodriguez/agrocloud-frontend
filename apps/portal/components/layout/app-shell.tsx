@@ -52,7 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div
       className={clsx(
-        "flex min-h-dvh bg-background",
+        "agrocloud-page-background flex min-h-dvh",
         notificationWorkspace && "lg:h-dvh lg:overflow-hidden",
       )}
     >

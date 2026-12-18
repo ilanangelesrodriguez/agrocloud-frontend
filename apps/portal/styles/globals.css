@@ -8,6 +8,15 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Los SDK de pago pueden incluir utilidades globales como .bg-background.
+   El fondo del portal usa un nombre propio y queda fuera de esas utilidades. */
+.agrocloud-page-background {
+  background-color: #f7faf8;
+}
+html.dark .agrocloud-page-background {
+  background-color: #0f172a;
+}
+
 /* Un panel de creación comparte anchos, campos y acciones en todos los módulos. */
 .creation-drawer form {
   border: 0;
